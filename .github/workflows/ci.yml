@@ -32,6 +32,10 @@ jobs:
         run: |
           alembic upgrade head
           alembic check
+          export DEMO_ADMIN_EMAIL=ci-admin@example.com
+          export DEMO_ADMIN_PASSWORD="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+          echo "::add-mask::$DEMO_ADMIN_PASSWORD"
+          python -c 'import os; from app.bootstrap import bootstrap; from app.database import SessionLocal; db = SessionLocal(); bootstrap(db, os.environ["DEMO_ADMIN_EMAIL"], os.environ["DEMO_ADMIN_PASSWORD"]); db.close()'
           python -m examples.seed
           python -m examples.demo --in-process
           alembic downgrade base
