@@ -1,8 +1,34 @@
 # APIForge — Python Backend & AI Evaluation Lab
 
-A Python 3.12+ backend portfolio project for backend engineering, AI engineering, and code evaluation interviews. Create coding tasks, define a reference rubric, submit inert text responses, and inspect reproducible weighted scores and persisted feedback.
+A full-stack technical assessment workspace with React/TypeScript and a Python 3.12+ backend portfolio project for backend engineering, AI engineering, and code evaluation interviews. Create coding tasks, define a reference rubric, submit inert text responses, and inspect reproducible weighted scores and persisted feedback.
 
-The MVP evaluates **reference criteria**, not program correctness. It never executes submitted code and makes no LLM calls. A response containing `sorted` can satisfy a contains criterion even if its code is wrong. This deliberate limitation makes the evaluation behavior transparent, inexpensive, and safe to demonstrate.
+APIForge evaluates inert text using weighted reference criteria or Python syntax/AST
+concept checks. It does not establish functional correctness and the HTTP API never
+executes submissions. Optional AI feedback stays advisory and requires independent human
+review. Experimental Docker execution services are development prototypes, not public API routes.
+
+## Full-stack workspace
+
+The Vite/React frontend lives in [frontend/](frontend/README.md). It includes a public
+landing page, memory-only JWT sessions, role-aware navigation, real-data overview,
+assessment/rubric management, Monaco evaluation workspace, snapshots/history/comparison,
+AI consent and independent human review, user administration and display preferences.
+
+Start the existing backend using the instructions below, using port **8010** for the
+frontend's default development proxy. Run `python -m app.bootstrap` once after migrations
+to create your own first administrator. In a second terminal:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Open http://localhost:5173 and sign in. Public registration creates viewers. Read the
+[full setup and interview demo](frontend/README.md), [audited API mapping](docs/FRONTEND_INTEGRATION.md),
+and [executed frontend verification](docs/FRONTEND_VERIFICATION.md). Frontend work is on
+`feat/frontend`; it has not been pushed, merged or externally deployed by this delivery.
+
 
 ## Features
 
@@ -26,11 +52,14 @@ python -m pip install -r requirements-dev.lock
 python -m pip install --no-deps -e .
 cp .env.example .env
 alembic upgrade head
-python -m examples.seed
-uvicorn app.main:app --reload --no-access-log
+python -m app.bootstrap
+# Optional samples: set DEMO_ADMIN_EMAIL to your bootstrapped administrator email.
+# export DEMO_ADMIN_EMAIL='your-admin-email'
+# python -m examples.seed
+uvicorn app.main:app --host 127.0.0.1 --port 8010 --reload --no-access-log
 ```
 
-Visit [Swagger UI](http://127.0.0.1:8000/docs), [ReDoc](http://127.0.0.1:8000/redoc), or [health](http://127.0.0.1:8000/api/v1/health). The OpenAPI schema is at `/openapi.json`. Reload is for development. Migrations are explicit; starting the app does not silently create tables. Do not run multiple concurrent migration processes.
+Visit [Swagger UI](http://127.0.0.1:8010/docs), [ReDoc](http://127.0.0.1:8010/redoc), or [health](http://127.0.0.1:8010/api/v1/health). The OpenAPI schema is at `/openapi.json`. Reload is for development. Migrations are explicit; starting the app does not silently create tables. Do not run multiple concurrent migration processes.
 
 The dependency lock files capture the versions used for this delivery; `pyproject.toml` defines supported ranges. Re-resolve and audit dependencies deliberately before a public deployment. Runtime dependencies are in `requirements.lock`; HTTPX and Pytest are development tools.
 
@@ -59,11 +88,11 @@ flowchart LR
 | `tests/` | Unit, API and migration tests on isolated temporary databases |
 | `examples/` | Sample tasks, idempotent seed command, repeatable demo |
 
-A request receives its own database session. Services commit each write transaction; session teardown closes and rolls back uncommitted work after failure. Lists use ascending IDs for deterministic ordering. Task replacement increments a revision; prior evaluation snapshots stay unchanged. Task deletion intentionally cascades to all owned evaluations. Concurrent replacements currently use last-write-wins semantics.
+A request receives its own database session. Services commit each write transaction; session teardown closes and rolls back uncommitted work after failure. Lists use ascending IDs for deterministic ordering. Task replacement increments a revision; prior evaluation snapshots stay unchanged. Task deletion soft-archives the assessment and retains evaluations. Replacements require expected_revision and archival requires a numeric If-Match header; stale revisions return 409. JWT roles, ownership and explicit reader/editor grants determine access.
 
 ## API at a glance
 
-All data endpoints use `/api/v1`.
+All data endpoints use `/api/v1`. Data routes require Bearer JWT authentication. See the current [complete endpoint mapping](docs/FRONTEND_INTEGRATION.md), including authentication, access, users and AI.
 
 | Method | Endpoint | Purpose |
 |---|---|---|
@@ -71,8 +100,8 @@ All data endpoints use `/api/v1`.
 | POST | `/tasks` | Create task (201) |
 | GET | `/tasks` | List/filter tasks with `limit`, `offset`, `language`, `difficulty` |
 | GET | `/tasks/{id}` | Read task |
-| PUT | `/tasks/{id}` | Replace all editable fields |
-| DELETE | `/tasks/{id}` | Delete task and evaluations (204) |
+| PUT | `/tasks/{id}` | Replace all editable fields with `expected_revision` |
+| DELETE | `/tasks/{id}` | Soft archive; numeric `If-Match` revision required (204) |
 | POST | `/tasks/{id}/evaluations` | Evaluate a text response (201) |
 | GET | `/tasks/{id}/evaluations` | Paginated task history |
 | GET | `/evaluations/{id}` | Read evaluation and historical rubric |

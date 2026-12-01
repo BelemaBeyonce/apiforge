@@ -27,3 +27,9 @@ ENV/
 *.key
 credentials.json
 secrets.json
+
+# Frontend tooling
+node_modules/
+playwright-report/
+test-results/
+*.tsbuildinfo

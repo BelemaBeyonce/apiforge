@@ -1,6 +1,6 @@
 # API contract and examples
 
-Base URL: `http://127.0.0.1:8000/api/v1`. JSON request/response bodies, except 204 deletion responses. No authentication in this local MVP.
+Base URL: `http://127.0.0.1:8000/api/v1`. JSON request/response bodies, except 204 deletion responses. Protected data routes require a Bearer JWT. Register/login use JSON email/password; public registration creates a viewer. See [current endpoint mapping](FRONTEND_INTEGRATION.md) and generated OpenAPI for the full authenticated contract. Add `-H "Authorization: Bearer $ACCESS_TOKEN"` to protected requests below.
 
 ## Create a task
 
@@ -27,13 +27,13 @@ An evaluation contains `id`, `task_id`, `response`, `score`, `feedback`, `task_s
 {"criterion":"output","passed":true,"earned_weight":1,"possible_weight":1,"message":"Reference matched"}
 ```
 
-To replace a task, `PUT /tasks/{id}` with the same complete input shape as creation. Omitted required fields produce 422. Each successful replacement increments the revision. `DELETE /tasks/{id}` returns 204 with no body and removes its evaluations. Missing resources return 404. Malformed/invalid IDs return 422. There is no partial PATCH endpoint.
+To replace a task, `PUT /tasks/{id}` with the same complete input shape as creation. Omitted required fields produce 422. Include `expected_revision` in replacement bodies. Each successful replacement increments the revision. `DELETE /tasks/{id}` requires numeric `If-Match: REVISION`, returns 204 and soft-archives the task, retaining evaluations. Stale revisions return 409. Missing resources return 404. Malformed/invalid IDs return 422. There is no partial PATCH endpoint.
 
 ## Criteria semantics
 
-`kind` is `exact` or `contains`. Both the response and reference are stripped of leading/trailing whitespace. `contains` uses literal substring matching, never regex. If `case_sensitive=false`, both values use Unicode case folding. Internal whitespace and punctuation are significant. Criteria have unique names, integer weights from 1 to 100, and nonempty references. Each passes or fails independently.
+`kind` is `exact`, `contains` or bounded Python `regex`. Both the response and reference are stripped of leading/trailing whitespace. `contains` uses literal substring matching, never regex. If `case_sensitive=false`, both values use Unicode case folding. Internal whitespace and punctuation are significant. Criteria have unique names, integer weights from 1 to 100, and nonempty references. Each passes or fails independently.
 
-`score = round(100 × passed_weight / total_weight, 2)`. All rules carry positive weights. `expected_outcome` documents the task; only the explicit criteria influence scoring. A score is not proof of functional correctness.
+Each category normalizes its passed criterion weight, then contributes according to its category weight; the final score is rounded to two decimals. With one category this reduces to `round(100 × passed_weight / total_weight, 2)`. Python tasks with python_assessment use static syntax/concept scoring instead of text rules. All rules carry positive weights. `expected_outcome` documents the task; only the explicit criteria influence scoring. A score is not proof of functional correctness.
 
 ## Validation and pagination
 

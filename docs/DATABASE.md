@@ -27,9 +27,9 @@ erDiagram
     }
 ```
 
-All columns are non-null. Integer primary keys are database-generated. Task language and difficulty and evaluation task ID have indexes. Criteria, feedback, and snapshots use portable SQLAlchemy JSON rather than PostgreSQL-specific JSONB. Text length and enum limits are enforced by the API, not SQLite column width. Direct database writers must preserve those invariants.
+The diagram below describes the original MVP tables; the current schema additionally includes users, task_access, ai_evaluations and bootstrap_state. Task owner_id/archived_at/python_assessment and evaluation author_id are nullable. See app/models.py and the authenticated migration for the full schema. Integer primary keys are database-generated. Task language and difficulty and evaluation task ID have indexes. Criteria, feedback, and snapshots use portable SQLAlchemy JSON rather than PostgreSQL-specific JSONB. Text length and enum limits are enforced by the API, not SQLite column width. Direct database writers must preserve those invariants.
 
-An evaluation stores the response, a 0–100 score rounded to two decimal places, criterion results, engine version, and a complete task-input snapshot plus revision. Evaluations are immutable through the API. Snapshots support understanding historical scores after edits, but task deletion removes its evaluations through `ON DELETE CASCADE`. SQLite connections explicitly enable foreign keys. Retention-sensitive deployments should replace deletion with archival or soft deletion.
+An evaluation stores the response, a 0–100 score rounded to two decimal places, criterion results, engine version, and a complete task-input snapshot plus revision. Evaluations are immutable through the API. Snapshots support understanding historical scores after edits, and API task deletion now soft-archives the task. Current evaluation foreign keys use `ON DELETE RESTRICT` to retain history. SQLite connections explicitly enable foreign keys. Retention-sensitive deployments should replace deletion with archival or soft deletion.
 
 Dates are generated in UTC by the application. PostgreSQL preserves timezone information; SQLite stores timezone-naive values representing UTC, so clients must interpret those timestamps as UTC. Scores are floating point presentation values, not financial calculations.
 
