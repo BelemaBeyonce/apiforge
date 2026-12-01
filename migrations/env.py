@@ -20,15 +20,57 @@ def offline():
 
 def online():
     engine = build_engine(settings.database_url)
-    with engine.connect() as connection:
-        context.configure(
-            connection=connection,
-            target_metadata=target_metadata,
-            render_as_batch=connection.dialect.name == "sqlite",
-        )
-        with context.begin_transaction():
-            context.run_migrations()
-    engine.dispose()
+
+    try:
+        with engine.connect() as connection:
+            is_sqlite = connection.dialect.name == "sqlite"
+
+            if is_sqlite:
+                connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
+                connection.commit()
+
+                try:
+                    connection.exec_driver_sql("BEGIN")
+
+                    context.configure(
+                        connection=connection,
+                        target_metadata=target_metadata,
+                        render_as_batch=True,
+                        transactional_ddl=True,
+                    )
+
+                    with context.begin_transaction():
+                        context.run_migrations()
+
+                    violations = connection.exec_driver_sql("PRAGMA foreign_key_check").fetchall()
+
+                    if violations:
+                        raise RuntimeError(
+                            f"Migration introduced foreign key violations: {violations}"
+                        )
+
+                    connection.commit()
+
+                except BaseException:
+                    connection.rollback()
+                    raise
+
+                finally:
+                    connection.exec_driver_sql("PRAGMA foreign_keys=ON")
+                    connection.commit()
+
+            else:
+                context.configure(
+                    connection=connection,
+                    target_metadata=target_metadata,
+                    render_as_batch=False,
+                )
+
+                with context.begin_transaction():
+                    context.run_migrations()
+
+    finally:
+        engine.dispose()
 
 
 if context.is_offline_mode():

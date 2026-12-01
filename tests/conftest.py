@@ -36,10 +36,6 @@ def client(tmp_path):
         with TestClient(app) as test_client:
             test_client.headers.update({"Authorization": f"Bearer {token}"})
 
-            response = test_client.get("/api/v1/auth/me")
-            print("\nAUTH STATUS:", response.status_code)
-            print("AUTH RESPONSE:", response.text)
-
             yield test_client
     finally:
         app.dependency_overrides.clear()
