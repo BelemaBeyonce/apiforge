@@ -64,14 +64,6 @@ def run_python(code: str, timeout: int = 5) -> dict:
             stdout = stdout_file.read(MAX_OUTPUT).decode("utf-8", errors="replace")
             stderr = stderr_file.read(MAX_OUTPUT).decode("utf-8", errors="replace")
 
-        result = subprocess.run(
-            command,
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            check=False,
-        )
-
         return {
             "passed": result.returncode == 0,
             "stdout": stdout,
