@@ -94,8 +94,20 @@ class TaskUpdate(TaskInput):
     expected_revision: int = Field(ge=1)
 
 
-class TaskRead(TaskInput):
+class TaskRead(StrictModel):
+    # Read projections deliberately do not run write-only rubric completeness rules.
     model_config = ConfigDict(from_attributes=True)
+    title: str
+    description: str
+    language: str
+    difficulty: Literal["easy", "medium", "hard"]
+    criteria: list[Criterion]
+    categories: list[RubricCategory]
+    python_assessment: PythonAssessmentConfig | None
+    expected_outcome: str | None
+    can_edit: bool = False
+    can_manage_access: bool = False
+    confidential_fields_redacted: bool = False
     id: int
     revision: int
     owner_id: int | None

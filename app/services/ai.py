@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import AIEvaluation, User, utcnow
+from app.services.presentation import feedback_read, public_snapshot
 from app.services.tasks import require_evaluation, require_task
 
 PROMPT_VERSION = "rubric-judge-v1"
@@ -164,10 +165,10 @@ def request_ai(
     if settings.ai_provider == "openai" and (not settings.ai_allow_external or not consent):
         raise HTTPException(403, "Explicit consent to external transmission is required")
     payload = {
-        "task": original.task_snapshot,
+        "task": public_snapshot(original.task_snapshot),
         "response": original.response,
         "deterministic_score": original.score,
-        "deterministic_feedback": original.feedback,
+        "deterministic_feedback": feedback_read(original.feedback, False),
     }
     if len(json.dumps(payload)) > 80000:
         raise HTTPException(413, "Evaluation exceeds the AI input budget")

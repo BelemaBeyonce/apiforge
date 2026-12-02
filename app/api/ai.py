@@ -9,6 +9,7 @@ from app.api.routes import DB, Actor, PositiveId
 from app.models import AIEvaluation
 from app.schemas import StrictModel
 from app.services.ai import AIFeedback, AIProvider, get_provider, request_ai, review_ai
+from app.services.presentation import ai_read
 from app.services.tasks import require_evaluation
 
 router = APIRouter(tags=["AI evaluation"])
@@ -49,7 +50,9 @@ def create_ai(
     actor: Actor,
     provider: Annotated[AIProvider, Depends(get_provider)],
 ):
-    return request_ai(db, evaluation_id, actor, data.consent_to_external, provider)
+    return ai_read(
+        db, request_ai(db, evaluation_id, actor, data.consent_to_external, provider), actor
+    )
 
 
 @router.get("/evaluations/{evaluation_id}/ai")
@@ -73,7 +76,7 @@ def list_ai(
         "engine_version": original.engine_version,
         "items": [
             {
-                "result": AIRead.model_validate(item).model_dump(),
+                "result": ai_read(db, item, actor),
                 "advisory_score_delta": round(item.feedback["score"] - original.score, 2)
                 if item.feedback
                 else None,
@@ -88,4 +91,4 @@ def list_ai(
 
 @router.post("/ai-evaluations/{ai_id}/review", response_model=AIRead)
 def human_review(ai_id: PositiveId, data: HumanReview, db: DB, actor: Actor):
-    return review_ai(db, ai_id, actor, data.decision, data.note)
+    return ai_read(db, review_ai(db, ai_id, actor, data.decision, data.note), actor)
