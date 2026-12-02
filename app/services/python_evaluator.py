@@ -58,11 +58,15 @@ def evaluate_python(code: str, config: dict):
                     "possible_weight": 1,
                     "category": "concepts",
                     "contribution": round(per_concept if passed else 0, 4),
-                    "reason": "concept_detected" if passed else "concept_missing",
+                    "reason": ("concept_detected" if passed else "concept_missing")
+                    if syntax["passed"]
+                    else "not_evaluated",
                     "message": (
                         f"Required concept '{concept}' detected"
                         if passed
                         else f"Required concept '{concept}' not detected"
+                        if syntax["passed"]
+                        else "Not evaluated because syntax is invalid"
                     ),
                 }
             )

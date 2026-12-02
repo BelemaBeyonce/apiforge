@@ -98,7 +98,27 @@ def require_evaluation(db: Session, evaluation_id: int, actor: User) -> Evaluati
 def submit(db: Session, task_id: int, response: str, actor: User) -> Evaluation:
     task = require_task(db, task_id, actor, write=True)
     criteria = [Criterion.model_validate(c) for c in task.criteria]
-    if task.language == "python" and task.python_assessment is not None:
+    mode = task.evaluation_mode or ("static" if task.python_assessment else "text")
+    test_results, score_breakdown, status = [], {}, "completed"
+    if mode in {"functional", "hybrid"}:
+        from app.config import settings
+        from app.services.controlled_evaluation import evaluate_controlled
+
+        if not settings.functional_enabled or not settings.functional_trusted_local:
+            raise HTTPException(503, "Controlled execution is disabled")
+        if actor.role != "admin":
+            raise HTTPException(403, "Experimental execution is restricted to local administrators")
+        from limits import RateLimitItemPerMinute
+
+        from app.security import limiter
+
+        if not limiter.hit(RateLimitItemPerMinute(5), f"execution:{actor.id}"):
+            raise HTTPException(429, "Controlled execution rate limit reached; retry later")
+        score, feedback, test_results, score_breakdown, status = evaluate_controlled(
+            response, task.functional_assessment, task.python_assessment, mode == "hybrid"
+        )
+        engine_version = "python-controlled-v1"
+    elif mode == "static":
         score, feedback = evaluate_python(
             response,
             task.python_assessment,
@@ -124,9 +144,11 @@ def submit(db: Session, task_id: int, response: str, actor: User) -> Evaluation:
         feedback=feedback,
         task_snapshot=snapshot,
         engine_version=engine_version,
+        test_results=test_results,
+        score_breakdown=score_breakdown,
         status="completed_with_limits"
         if any(f["reason"] == "regex_time_limit" for f in feedback)
-        else "completed",
+        else status,
     )
     db.add(result)
     db.commit()

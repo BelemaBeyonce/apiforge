@@ -4,6 +4,8 @@ from typing import Literal
 import regex
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.evaluation_contracts import FunctionalConfig
+
 
 class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
@@ -65,14 +67,45 @@ class TaskInput(StrictModel):
     language: str = Field(min_length=1, max_length=40, pattern=r"^[a-z0-9+#.-]+$")
     difficulty: Literal["easy", "medium", "hard"]
     expected_outcome: str = Field(min_length=1, max_length=20000)
-    criteria: list[Criterion] = Field(min_length=1, max_length=50)
+    criteria: list[Criterion] = Field(default_factory=list, max_length=50)
     categories: list[RubricCategory] = Field(
-        default_factory=lambda: [RubricCategory(name="general")], min_length=1, max_length=10
+        default_factory=lambda: [RubricCategory(name="general")], max_length=10
     )
     python_assessment: PythonAssessmentConfig | None = None
+    evaluation_mode: Literal["text", "static", "functional", "hybrid"] | None = None
+    functional_assessment: FunctionalConfig | None = None
+
+    @field_validator("language", mode="before")
+    @classmethod
+    def normalize_language(cls, value):
+        return value.strip().lower() if isinstance(value, str) else value
+
+    @model_validator(mode="after")
+    def valid_mode(self):
+        mode = self.evaluation_mode or ("static" if self.python_assessment else "text")
+        if mode != "text" and self.language != "python":
+            raise ValueError("Python evaluation modes require python language")
+        if mode in {"static", "hybrid"} and self.python_assessment is None:
+            raise ValueError("Static/hybrid evaluation requires Python configuration")
+        if mode in {"functional", "hybrid"} and self.functional_assessment is None:
+            raise ValueError("Functional/hybrid evaluation requires test cases")
+        if mode not in {"functional", "hybrid"} and self.functional_assessment is not None:
+            raise ValueError("Test cases require functional or hybrid mode")
+        if mode == "hybrid":
+            weights = self.functional_assessment.scoring
+            if weights.syntax and not self.python_assessment.syntax_check:
+                raise ValueError("Syntax scoring requires syntax validation")
+            if weights.concepts and not self.python_assessment.required_concepts:
+                raise ValueError("Concept scoring requires at least one required concept")
+        return self
 
     @model_validator(mode="after")
     def valid_categories(self):
+        if self.evaluation_mode in {"static", "functional", "hybrid"} and not self.criteria:
+            self.categories = []
+            return self
+        if not self.criteria or not self.categories:
+            raise ValueError("Text/static rubrics require at least one criterion and category")
         names = {category.name for category in self.categories}
         if len(names) != len(self.categories):
             raise ValueError("Category names must be unique")
@@ -104,6 +137,8 @@ class TaskRead(StrictModel):
     criteria: list[Criterion]
     categories: list[RubricCategory]
     python_assessment: PythonAssessmentConfig | None
+    evaluation_mode: Literal["text", "static", "functional", "hybrid"] | None
+    functional_assessment: dict | None
     expected_outcome: str | None
     can_edit: bool = False
     can_manage_access: bool = False
@@ -138,7 +173,9 @@ class EvaluationRead(BaseModel):
     response: str
     author_id: int | None
     status: str
-    score: float
+    score: float | None
+    test_results: list[dict] = Field(default_factory=list)
+    score_breakdown: dict = Field(default_factory=dict)
     feedback: list[Feedback]
     task_snapshot: dict
     engine_version: str

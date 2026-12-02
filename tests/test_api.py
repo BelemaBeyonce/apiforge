@@ -71,7 +71,7 @@ def test_evaluation_history_snapshot_and_archive(client, task_data):
     "patch",
     [
         {"title": " "},
-        {"language": "Python"},
+        {"language": "Python / invalid"},
         {"difficulty": "extreme"},
         {"criteria": []},
         {"criteria": [{"name": "x", "kind": "regex", "reference": "("}]},
@@ -157,3 +157,9 @@ def test_unexpected_failure_is_sanitized(client):
     response = client.get(ROOT + "/health")
     assert response.status_code == 500
     assert "sensitive" not in response.text
+
+
+def test_supported_language_is_normalized(client, task_data):
+    response = client.post(ROOT + "/tasks", json={**task_data, "language": "  Python  "})
+    assert response.status_code == 201
+    assert response.json()["language"] == "python"

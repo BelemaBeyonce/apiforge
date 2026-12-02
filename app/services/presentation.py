@@ -95,10 +95,16 @@ def evaluation_read(db: Session, evaluation: Evaluation, actor: User) -> dict:
         result["task_snapshot"] = public_snapshot(result["task_snapshot"])
         result["feedback"] = feedback_read(result["feedback"], False)
         # New test result projection will redact all non-public cases here too.
-        for case in result.get("test_results", []):
-            if case.get("visibility") != "public":
-                for field in ("args", "kwargs", "stdin", "expected", "actual", "error", "name"):
-                    case.pop(field, None)
+        result["test_results"] = [
+            case
+            if case.get("visibility") == "public"
+            else {
+                "visibility": "hidden",
+                "status": case.get("status"),
+                "weight": case.get("weight"),
+            }
+            for case in result.get("test_results", [])
+        ]
     return result
 
 

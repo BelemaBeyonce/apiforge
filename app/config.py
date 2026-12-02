@@ -15,6 +15,12 @@ class Settings(BaseSettings):
     cors_origins: list[str] = []
     auth_rate_limit: int = Field(default=10, ge=1, le=1000)
     max_request_bytes: int = Field(default=262144, ge=1024, le=1048576)
+    functional_enabled: bool = False
+    functional_trusted_local: bool = False
+    runner_url: str = "http://127.0.0.1:8012"
+    runner_token: SecretStr | None = None
+    session_days: int = Field(default=7, ge=1, le=30)
+    session_origins: list[str] = []
     ai_enabled: bool = False
     ai_allow_external: bool = False
     ai_provider: Literal["openai", "mock"] = "openai"
@@ -28,6 +34,17 @@ class Settings(BaseSettings):
     def validate_security(self):
         if len(self.jwt_secret.get_secret_value()) < 32:
             raise ValueError("JWT_SECRET must contain at least 32 characters")
+        if self.functional_enabled:
+            if self.environment == "production" or not self.functional_trusted_local:
+                raise ValueError("Execution is restricted to explicitly trusted local testing")
+            if self.runner_token is None or len(self.runner_token.get_secret_value()) < 32:
+                raise ValueError("Execution requires a private worker credential")
+            if not self.runner_url.startswith("http://127.0.0.1:"):
+                raise ValueError("Controlled execution worker must use loopback")
+        if self.environment == "production" and any(
+            not o.startswith("https://") for o in self.session_origins
+        ):
+            raise ValueError("Production session origins must use HTTPS")
         if "*" in self.cors_origins:
             raise ValueError("Use explicit CORS origins")
         if self.environment == "production":

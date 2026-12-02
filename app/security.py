@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
-from app.models import User
+from app.models import SessionFamily, User
 
 hasher = PasswordHasher()
 DUMMY_HASH = hasher.hash("dummy-credential-for-timing-only")
@@ -36,12 +36,16 @@ def verify_password(encoded: str, password: str) -> bool:
         return False
 
 
-def issue_token(user: User) -> str:
+def issue_token(user: User, session_id: str | None = None) -> str:
     now = datetime.now(UTC)
     return jwt.encode(
         {
             "sub": str(user.id),
-            "exp": now + timedelta(minutes=settings.token_minutes),
+            "exp": now
+            + timedelta(
+                minutes=min(settings.token_minutes, 5) if session_id else settings.token_minutes
+            ),
+            **({"sid": session_id} if session_id else {}),
             "iat": now,
             "iss": "apiforge",
             "aud": "apiforge-api",
@@ -77,6 +81,15 @@ def current_user(
     user = db.get(User, user_id)
     if user is None or not user.is_active or user.token_version != payload["ver"]:
         raise unauthorized
+    if payload.get("sid"):
+        family = db.get(SessionFamily, payload["sid"])
+        if (
+            family is None
+            or family.revoked
+            or family.user_id != user.id
+            or family.expires_at.replace(tzinfo=UTC) <= datetime.now(UTC)
+        ):
+            raise unauthorized
     return user
 
 

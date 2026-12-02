@@ -45,6 +45,10 @@ class Task(Base):
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
     )
     python_assessment: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    evaluation_mode: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    functional_assessment: Mapped[dict | None] = mapped_column(
+        JSON(none_as_null=True), nullable=True
+    )
 
 
 class Evaluation(Base):
@@ -55,7 +59,9 @@ class Evaluation(Base):
     author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     status: Mapped[str] = mapped_column(String(32), default="completed", server_default="completed")
     response: Mapped[str] = mapped_column(Text)
-    score: Mapped[float] = mapped_column(Float)
+    score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    test_results: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
+    score_breakdown: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
     feedback: Mapped[list] = mapped_column(JSON)
     task_snapshot: Mapped[dict] = mapped_column(JSON)
     engine_version: Mapped[str] = mapped_column(String(40), default="deterministic-v1")
@@ -120,3 +126,23 @@ class BootstrapState(Base):
     __tablename__ = "bootstrap_state"
     __table_args__ = (CheckConstraint("id = 1", name="ck_bootstrap_singleton"),)
     id: Mapped[int] = mapped_column(primary_key=True)
+
+
+class SessionFamily(Base):
+    __tablename__ = "session_families"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    token_version: Mapped[int] = mapped_column(Integer)
+    csrf_hash: Mapped[str] = mapped_column(String(64))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    revoked: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class RefreshCredential(Base):
+    __tablename__ = "refresh_credentials"
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    family_id: Mapped[str] = mapped_column(
+        ForeignKey("session_families.id", ondelete="CASCADE"), index=True
+    )
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

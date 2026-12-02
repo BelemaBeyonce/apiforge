@@ -1,12 +1,11 @@
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import EmailStr, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.config import settings
 from app.database import get_db
 from app.models import User
 from app.schemas import StrictModel
@@ -16,7 +15,6 @@ from app.security import (
     auth_rate_limit,
     current_user,
     hash_password,
-    issue_token,
     verify_password,
 )
 
@@ -74,15 +72,14 @@ def register(data: Credentials, db: DB):
 
 
 @router.post("/auth/login", response_model=TokenRead, dependencies=[Depends(auth_rate_limit)])
-def login(data: Credentials, db: DB):
+def login(data: Credentials, db: DB, request: Request, response: Response):
     user = db.scalar(select(User).where(User.email == data.email))
     valid = verify_password(user.password_hash if user else DUMMY_HASH, data.password)
     if not valid or user is None or not user.is_active:
         raise HTTPException(401, "Invalid email or password")
-    return dict(
-        access_token=issue_token(user),
-        expires_in=settings.token_minutes * 60,
-    )
+    from app.services.sessions import start
+
+    return start(db, user, request, response)
 
 
 @router.get("/auth/me", response_model=UserRead)
@@ -112,3 +109,19 @@ def update_user(user_id: int, data: UserUpdate, db: DB, admin: Admin):
     db.commit()
     db.refresh(user)
     return user
+
+
+@router.post("/auth/refresh", response_model=TokenRead, dependencies=[Depends(auth_rate_limit)])
+def refresh_session(db: DB, request: Request, response: Response):
+    from app.services.sessions import refresh
+
+    return refresh(db, request, response)
+
+
+@router.post("/auth/logout", status_code=204)
+def logout_session(db: DB, request: Request, response: Response):
+    from app.services.sessions import logout
+
+    logout(db, request, response)
+    response.status_code = 204
+    return response

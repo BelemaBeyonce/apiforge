@@ -50,6 +50,13 @@ def create_ai(
     actor: Actor,
     provider: Annotated[AIProvider, Depends(get_provider)],
 ):
+    from fastapi import HTTPException
+    from limits import RateLimitItemPerMinute
+
+    from app.security import limiter
+
+    if not limiter.hit(RateLimitItemPerMinute(5), f"ai:{actor.id}"):
+        raise HTTPException(429, "AI request rate limit reached; retry later")
     return ai_read(
         db, request_ai(db, evaluation_id, actor, data.consent_to_external, provider), actor
     )
@@ -78,7 +85,7 @@ def list_ai(
             {
                 "result": ai_read(db, item, actor),
                 "advisory_score_delta": round(item.feedback["score"] - original.score, 2)
-                if item.feedback
+                if item.feedback and original.score is not None
                 else None,
             }
             for item in items
