@@ -1,3 +1,4 @@
+import { FunctionalResult } from "./FunctionalResult";
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../services/api";
@@ -71,12 +72,16 @@ export function ResultPage() {
       </div>
       <section className="panel padded">
         <h2>Submitted response</h2>
-        <pre className="submission">{e.response}</pre>
+        <pre className="submission">
+          {e.response ??
+            "This submission is visible only to its author and assessment managers."}
+        </pre>
         <details>
           <summary>Original assessment snapshot</summary>
           <pre>{JSON.stringify(e.task_snapshot, null, 2)}</pre>
         </details>
       </section>
+      <FunctionalResult evaluation={e} />
       <AIReviews evaluation={e} />
     </>
   );
@@ -107,8 +112,8 @@ export function ComparisonPage() {
           <h2>
             Score change{" "}
             <span className="mono">
-              {c.score_delta >= 0 ? "+" : ""}
-              {c.score_delta}
+              {(c.score_delta ?? -1) >= 0 ? "+" : ""}
+              {c.score_delta ?? "Not comparable"}
             </span>
           </h2>
           <div className="row wrap">
@@ -130,7 +135,10 @@ export function ComparisonPage() {
             </p>
             <FeedbackList feedback={e.feedback} />
             <h3>Submission</h3>
-            <pre>{e.response}</pre>
+            <pre>
+              {e.response ??
+                "This submission is visible only to its author and assessment managers."}
+            </pre>
             <details>
               <summary>Rubric and snapshot</summary>
               <pre>{JSON.stringify(e.task_snapshot, null, 2)}</pre>

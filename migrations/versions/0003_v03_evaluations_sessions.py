@@ -17,6 +17,10 @@ def upgrade():
     with op.batch_alter_table("tasks") as batch:
         batch.add_column(sa.Column("evaluation_mode", sa.String(20), nullable=True))
         batch.add_column(sa.Column("functional_assessment", sa.JSON(), nullable=True))
+        batch.create_check_constraint(
+            "ck_task_evaluation_mode",
+            "evaluation_mode IS NULL OR evaluation_mode IN ('text','static','functional','hybrid')",
+        )
     with op.batch_alter_table("evaluations") as batch:
         batch.alter_column("score", existing_type=sa.Float(), nullable=True)
         batch.add_column(sa.Column("test_results", sa.JSON(), nullable=False, server_default="[]"))
@@ -25,6 +29,8 @@ def upgrade():
         )
     op.create_table(
         "session_families",
+        sa.CheckConstraint("token_version >= 1", name="ck_session_version"),
+        sa.CheckConstraint("length(csrf_hash) = 64", name="ck_session_csrf_hash"),
         sa.Column("id", sa.String(36), primary_key=True),
         sa.Column("user_id", sa.Integer(), sa.ForeignKey("users.id"), nullable=False),
         sa.Column("token_version", sa.Integer(), nullable=False),
@@ -37,6 +43,7 @@ def upgrade():
     op.create_index("ix_session_families_expires_at", "session_families", ["expires_at"])
     op.create_table(
         "refresh_credentials",
+        sa.CheckConstraint("length(token_hash) = 64", name="ck_refresh_hash"),
         sa.Column("token_hash", sa.String(64), primary_key=True),
         sa.Column(
             "family_id",
@@ -66,5 +73,6 @@ def downgrade():
         batch.drop_column("test_results")
         batch.alter_column("score", existing_type=sa.Float(), nullable=False)
     with op.batch_alter_table("tasks") as batch:
+        batch.drop_constraint("ck_task_evaluation_mode", type_="check")
         batch.drop_column("functional_assessment")
         batch.drop_column("evaluation_mode")

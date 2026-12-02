@@ -39,8 +39,21 @@ class Settings(BaseSettings):
                 raise ValueError("Execution is restricted to explicitly trusted local testing")
             if self.runner_token is None or len(self.runner_token.get_secret_value()) < 32:
                 raise ValueError("Execution requires a private worker credential")
-            if not self.runner_url.startswith("http://127.0.0.1:"):
+            from urllib.parse import urlsplit
+
+            target = urlsplit(self.runner_url)
+            if (
+                target.scheme != "http"
+                or target.hostname != "127.0.0.1"
+                or target.port is None
+                or target.username is not None
+                or target.password is not None
+                or target.path not in {"", "/"}
+                or target.query
+                or target.fragment
+            ):
                 raise ValueError("Controlled execution worker must use loopback")
+            self.runner_url = self.runner_url.rstrip("/")
         if self.environment == "production" and any(
             not o.startswith("https://") for o in self.session_origins
         ):

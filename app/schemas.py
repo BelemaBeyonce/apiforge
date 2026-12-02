@@ -82,7 +82,9 @@ class TaskInput(StrictModel):
 
     @model_validator(mode="after")
     def valid_mode(self):
-        mode = self.evaluation_mode or ("static" if self.python_assessment else "text")
+        mode = self.evaluation_mode or (
+            "static" if self.language == "python" and self.python_assessment else "text"
+        )
         if mode != "text" and self.language != "python":
             raise ValueError("Python evaluation modes require python language")
         if mode in {"static", "hybrid"} and self.python_assessment is None:
@@ -170,7 +172,8 @@ class EvaluationRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
     task_id: int
-    response: str
+    response: str | None
+    submission_redacted: bool = False
     author_id: int | None
     status: str
     score: float | None

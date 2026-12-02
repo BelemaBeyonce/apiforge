@@ -1,3 +1,7 @@
+import { ConfigurationSummary } from "../assessments/ConfigurationSummary";
+import { FunctionalResult } from "./FunctionalResult";
+import { useQuery } from "@tanstack/react-query";
+import type { Capabilities } from "../../types/models";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useBlocker } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -5,7 +9,6 @@ import { Maximize2, Minimize2, RotateCcw, Send } from "lucide-react";
 import { toast } from "sonner";
 import { useTask } from "../assessments/queries";
 import { TaskPicker } from "./History";
-import { useSession } from "../auth/session";
 import { usePreferences } from "../../lib/preferences";
 import { api, json } from "../../services/api";
 import type { Evaluation } from "../../types/models";
@@ -43,7 +46,10 @@ export function WorkspacePage() {
 }
 function Workspace({ id }: { id: string }) {
   const query = useTask(id);
-  const { user } = useSession();
+  const capabilities = useQuery({
+    queryKey: ["capabilities"],
+    queryFn: ({ signal }) => api<Capabilities>("/capabilities", { signal }),
+  });
   const { theme, fontSize, setFontSize } = usePreferences();
   const cache = useQueryClient();
   const [response, setResponse] = useState("");
@@ -77,24 +83,32 @@ function Workspace({ id }: { id: string }) {
   if (query.isPending) return <Loading />;
   if (query.error) return <ErrorState error={query.error} />;
   const t = query.data;
-  const writable = user?.role !== "viewer" && !t.archived_at;
+  const functional =
+    t.evaluation_mode === "functional" || t.evaluation_mode === "hybrid";
+  const writable =
+    !!t.can_edit &&
+    (!functional || capabilities.data?.functional_execution === true);
   return (
     <>
       <PageTitle
         eyebrow={`WORKSPACE / ASSESSMENT #${id}`}
         title={t.title}
-        description="Submit for static/reference evaluation. No arbitrary code is executed."
+        description={
+          functional
+            ? "Controlled functional evaluation — availability depends on your local execution worker."
+            : "Submit for transparent text or static Python evaluation."
+        }
         actions={
           <Button variant="outline" asChild>
             <Link to={`/app/assessments/${id}`}>Assessment details</Link>
           </Button>
         }
       />
-      {!writable && (
+      {!t.can_edit && (
         <p className="notice">
           {t.archived_at
             ? "This assessment is archived. History remains accessible."
-            : "Viewer access is read-only. Ask an administrator for evaluator access."}
+            : "This assessment is read-only for your account. Ask its owner for appropriate access."}
         </p>
       )}
       <div
@@ -114,37 +128,7 @@ function Workspace({ id }: { id: string }) {
               </div>
               <h2>The challenge</h2>
               <p className="pre-wrap">{t.description}</p>
-              <h3>Evaluation mode</h3>
-              <p className="muted">
-                {t.python_assessment
-                  ? "Python syntax and required concepts. This does not execute your code."
-                  : "Weighted text/reference matching. Matches do not prove correctness."}
-              </p>
-              {t.python_assessment && (
-                <>
-                  <h3>Required concepts</h3>
-                  <div className="row wrap">
-                    {t.python_assessment.required_concepts?.map((c) => (
-                      <Badge key={c}>{c.replaceAll("_", " ")}</Badge>
-                    ))}
-                  </div>
-                  <p className="muted">
-                    Syntax check:{" "}
-                    {t.python_assessment.syntax_check ? "enabled" : "disabled"}
-                  </p>
-                </>
-              )}
-              <h3>Categories</h3>
-              {t.categories?.map((c) => (
-                <p className="muted" key={c.name}>
-                  {c.name} · weight {c.weight}
-                </p>
-              ))}
-              <p className="notice">
-                Reference answers are omitted here for focus, but are exposed to
-                authorized readers by the backend. This is not a confidential
-                exam.
-              </p>
+              <ConfigurationSummary task={t} />
             </section>
             <div
               className="splitter"
@@ -244,44 +228,52 @@ function Workspace({ id }: { id: string }) {
                 <RotateCcw size={14} />
                 Reset
               </Button>
-              <Button
-                disabled={
-                  !writable ||
-                  busy ||
-                  !response.trim() ||
-                  response.trim().length > 50000
-                }
-                onClick={async () => {
-                  setBusy(true);
-                  setError(undefined);
-                  const submitted = response;
-                  try {
-                    const e = await api<Evaluation>(
-                      `/tasks/${id}/evaluations`,
-                      { method: "POST", body: json({ response: submitted }) },
-                    );
-                    setResult(e);
-                    setSaved(submitted);
-                    await cache.invalidateQueries({
-                      queryKey: ["history", id],
-                    });
-                    await cache.invalidateQueries({ queryKey: ["overview"] });
-                    toast.success("Evaluation complete");
-                  } catch (e) {
-                    setError(e);
-                  } finally {
-                    setBusy(false);
+              {(!functional || capabilities.data?.functional_execution) && (
+                <Button
+                  disabled={
+                    !writable ||
+                    busy ||
+                    !response.trim() ||
+                    response.trim().length > 50000
                   }
-                }}
-              >
-                <Send size={15} />
-                {busy ? "Evaluating…" : "Submit response"}
-              </Button>
+                  onClick={async () => {
+                    setBusy(true);
+                    setError(undefined);
+                    const submitted = response;
+                    try {
+                      const e = await api<Evaluation>(
+                        `/tasks/${id}/evaluations`,
+                        { method: "POST", body: json({ response: submitted }) },
+                      );
+                      setResult(e);
+                      setSaved(submitted);
+                      await cache.invalidateQueries({
+                        queryKey: ["history", id],
+                      });
+                      await cache.invalidateQueries({ queryKey: ["overview"] });
+                      toast.success("Evaluation complete");
+                    } catch (e) {
+                      setError(e);
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  <Send size={15} />
+                  {busy ? "Evaluating…" : "Submit response"}
+                </Button>
+              )}
             </div>
           </div>
         </section>
       </div>
       {error !== undefined && <ErrorState error={error} />}{" "}
+      {functional && !capabilities.data?.functional_execution && (
+        <p className="notice">
+          Functional execution is unavailable for this account. Your
+          administrator can configure a controlled local test environment.
+        </p>
+      )}
       {result && (
         <section className="panel padded">
           <div className="row between">
@@ -298,6 +290,7 @@ function Workspace({ id }: { id: string }) {
             <Badge>{result.engine_version}</Badge>
           </div>
           <FeedbackList feedback={result.feedback} />
+          <FunctionalResult evaluation={result} />
         </section>
       )}
       <Modal

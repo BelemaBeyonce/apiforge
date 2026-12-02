@@ -102,3 +102,72 @@ def test_disabled_functional_api_and_capabilities(client, task_data):
     )
     assert result.status_code == 503
     assert client.get("/api/v1/capabilities").json()["functional_execution"] is False
+
+
+@pytest.mark.parametrize("unavailable", [False, True])
+def test_api_private_worker_transport_score_and_hidden_result_projection(
+    client, task_data, monkeypatch, unavailable
+):
+    import httpx
+    from pydantic import SecretStr
+
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "functional_enabled", True)
+    monkeypatch.setattr(settings, "functional_trusted_local", True)
+    monkeypatch.setattr(settings, "runner_token", SecretStr("w" * 40))
+    original = httpx.Client
+
+    def handler(request):
+        if request.url.path == "/ready":
+            return httpx.Response(200, json={"status": "ready"})
+        import json
+
+        body = json.loads(request.content)
+        assert all("expected" not in case for case in body["cases"])
+        if unavailable:
+            return httpx.Response(503)
+        return httpx.Response(
+            200,
+            json=[
+                {"status": "returned", "value": case["args"][0], "reason": "returned"}
+                for case in body["cases"]
+            ],
+        )
+
+    transport = httpx.MockTransport(handler)
+    monkeypatch.setattr(httpx, "Client", lambda **kwargs: original(transport=transport, **kwargs))
+    assert client.get("/api/v1/capabilities").json()["functional_execution"] is True
+    body = {
+        **task_data,
+        "evaluation_mode": "functional",
+        "functional_assessment": {
+            "function_name": "f",
+            "test_cases": [
+                {"name": "public", "args": [1], "expected": 2},
+                {
+                    "name": "private",
+                    "description": "HIDDEN-DESCRIPTION",
+                    "args": [3],
+                    "expected": 3,
+                    "visibility": "hidden",
+                },
+            ],
+        },
+    }
+    task = client.post("/api/v1/tasks", json=body).json()
+    response = client.post(
+        f"/api/v1/tasks/{task['id']}/evaluations", json={"response": "def f(x): return x"}
+    )
+    assert response.status_code == 201, response.text
+    result = response.json()
+    assert result["score"] == (None if unavailable else 50)
+    assert result["status"] == ("infrastructure_unavailable" if unavailable else "completed")
+    if unavailable:
+        assert client.post(f"/api/v1/evaluations/{result['id']}/ai", json={}).status_code == 409
+    else:
+        from app.services.presentation import public_snapshot
+
+        snapshot = public_snapshot(result["task_snapshot"])
+        assert "HIDDEN-DESCRIPTION" not in str(snapshot)
+        assert len(snapshot["functional_assessment"]["test_cases"]) == 1

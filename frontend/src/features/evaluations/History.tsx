@@ -139,7 +139,9 @@ export function HistoryPage() {
                             Evaluation #{e.id}
                           </Link>
                         </td>
-                        <td className="mono">{e.score}/100</td>
+                        <td className="mono">
+                          {e.score === null ? "Not scored" : `${e.score}/100`}
+                        </td>
                         <td>
                           <Badge>{e.engine_version}</Badge>
                         </td>

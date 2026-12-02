@@ -6,6 +6,7 @@ afterEach(() => {
   cleanup();
   setToken(null);
   localStorage.clear();
+  document.cookie = "af_csrf=; Max-Age=0; path=/";
 });
 
 // Node 24's Request and jsdom's AbortSignal belong to different realms. Router

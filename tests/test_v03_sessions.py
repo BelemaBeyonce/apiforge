@@ -164,3 +164,49 @@ def test_unknown_refresh_and_idempotent_logout(client):
         == 401
     )
     assert client.post(ROOT + "/auth/logout").status_code == 204
+
+
+def test_production_cookie_security_attributes(monkeypatch):
+    from fastapi import Response
+
+    from app.config import settings
+    from app.services.sessions import clear_cookies, cookies
+
+    monkeypatch.setattr(settings, "environment", "production")
+    response = Response()
+    cookies(response, "synthetic-refresh", "synthetic-csrf", datetime.now(UTC) + timedelta(days=1))
+    refresh = [
+        value for value in response.headers.getlist("set-cookie") if "__Host-af_refresh" in value
+    ][0]
+    assert (
+        "HttpOnly" in refresh
+        and "Secure" in refresh
+        and "SameSite=strict" in refresh
+        and "Path=/" in refresh
+    )
+    assert "Domain=" not in refresh
+    clear_cookies(response)
+    assert any(
+        "Max-Age=0" in value and "__Host-af_refresh" in value
+        for value in response.headers.getlist("set-cookie")
+    )
+
+
+def test_switching_browser_accounts_revokes_previous_family(signed_in):
+    client, _, previous, _, _ = signed_in
+    data = {"email": "other-session@example.com", "password": "AnotherSynthetic123!"}
+    new_user = client.post(ROOT + "/auth/register", json=data).json()
+    current = client.post(ROOT + "/auth/login", json=data)
+    assert current.status_code == 200
+    assert (
+        client.get(
+            ROOT + "/auth/me", headers={"Authorization": "Bearer " + previous["access_token"]}
+        ).status_code
+        == 401
+    )
+    assert (
+        client.get(
+            ROOT + "/auth/me", headers={"Authorization": "Bearer " + current.json()["access_token"]}
+        ).json()["id"]
+        == new_user["id"]
+    )

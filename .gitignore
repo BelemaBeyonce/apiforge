@@ -33,3 +33,6 @@ node_modules/
 playwright-report/
 test-results/
 *.tsbuildinfo
+
+# Alternate project-local environments
+.venv*/

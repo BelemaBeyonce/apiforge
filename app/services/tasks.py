@@ -98,7 +98,9 @@ def require_evaluation(db: Session, evaluation_id: int, actor: User) -> Evaluati
 def submit(db: Session, task_id: int, response: str, actor: User) -> Evaluation:
     task = require_task(db, task_id, actor, write=True)
     criteria = [Criterion.model_validate(c) for c in task.criteria]
-    mode = task.evaluation_mode or ("static" if task.python_assessment else "text")
+    mode = task.evaluation_mode or (
+        "static" if task.language == "python" and task.python_assessment else "text"
+    )
     test_results, score_breakdown, status = [], {}, "completed"
     if mode in {"functional", "hybrid"}:
         from app.config import settings

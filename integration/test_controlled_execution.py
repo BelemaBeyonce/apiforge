@@ -7,7 +7,7 @@ import pytest
 
 from app.evaluation_contracts import RunnerResult
 from app.services import controlled_evaluation as service
-from app.services.code_runner import run_isolated
+from app.services.code_runner import resource_limits_available, run_isolated
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("RUN_CONTROLLED_TESTS") != "1",
@@ -17,6 +17,8 @@ pytestmark = pytest.mark.skipif(
 
 @pytest.fixture(scope="module")
 def image():
+    if not resource_limits_available("unix:///var/run/docker.sock"):
+        pytest.skip("Docker does not enforce memory/PID/CPU cgroup limits; execution is forbidden")
     return subprocess.check_output(
         [
             "docker",
@@ -96,7 +98,7 @@ def test_actual_even_filtering(monkeypatch, image, code, expected_passes):
             "runtime_error",
         ),
         ("def filter_even(x):\n    while True: pass", "timed_out", "time_limit"),
-        ("def filter_even(x): return {1,2}", "runtime_error", "runtime_error"),
+        ("def filter_even(x): return {1,2}", "runtime_error", "unsupported_output"),
     ],
 )
 def test_adverse_programs(image, code, status, reason):
@@ -140,3 +142,28 @@ def test_no_orphaned_containers():
         text=True,
     )
     assert not names.strip(), names
+
+
+def test_large_submission_input_is_written_without_blocking_deadlines(image):
+    result = execute("#" + "x" * 45000 + "\ndef filter_even(x): return x", image, [[2, 4]])
+    assert result["status"] == "returned", result
+    assert result["value"] == [2, 4]
+
+
+def test_host_files_and_worker_credentials_are_not_mounted(image, tmp_path):
+    secret_file = tmp_path / "host-only.txt"
+    secret_file.write_text("SYNTHETIC-HOST-SECRET")
+    result = execute(f"def filter_even(x): return open({str(secret_file)!r}).read()", image, [[]])
+    assert result["status"] == "runtime_error"
+    assert "SYNTHETIC-HOST-SECRET" not in str(result)
+
+
+def test_memory_exhaustion_and_process_creation_are_bounded(image):
+    memory = execute("x = bytearray(512 * 1024 * 1024)", image, assignment_type="script")
+    assert memory["status"] in {"runtime_error", "timed_out"}
+    processes = execute(
+        "import os,time\nfor _ in range(100):\n    try: os.fork()\n    except OSError: break\ntime.sleep(10)",
+        image,
+        assignment_type="script",
+    )
+    assert processes["status"] == "timed_out", processes

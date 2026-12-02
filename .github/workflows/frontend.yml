@@ -45,11 +45,18 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - run: npm audit --audit-level=low
+      - name: Prepare controlled synthetic execution image
+        run: |
+          python -c 'from app.services.code_runner import resource_limits_available; assert resource_limits_available("unix:///var/run/docker.sock"), "Enforced Docker memory/PID/CPU limits are required"'
+          docker pull python:3.12-slim
+          echo "RUNNER_IMAGE=$(docker image inspect python:3.12-slim --format '{{.Id}}')" >> "$GITHUB_ENV"
       - run: npx playwright install --with-deps chromium
       - name: Real FastAPI integration against production frontend
         run: npm run test:e2e
         env:
           E2E_PRODUCTION: "1"
+          RUN_CONTROLLED_TESTS: "1"
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

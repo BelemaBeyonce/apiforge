@@ -170,7 +170,13 @@ export function FeedbackList({ feedback }: { feedback: Feedback[] }) {
     </div>
   );
 }
-export function Score({ value }: { value: number }) {
+export function Score({ value }: { value: number | null }) {
+  if (value === null)
+    return (
+      <div className="notice">
+        Not scored — evaluation infrastructure was unavailable.
+      </div>
+    );
   return (
     <div className="score">
       <strong className="mono">

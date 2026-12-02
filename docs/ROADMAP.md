@@ -1,10 +1,23 @@
-# Evaluation roadmap
+# Evaluation roadmap after v0.3
 
-1. **Operational foundation:** authentication and role-based task ownership; PostgreSQL concurrency tests; optimistic update conflicts; rate limits; body limits; audit events; backups and restore drills; pagination cursors for large datasets.
-2. **Evaluation abstraction:** versioned evaluator interface, explicit modes, normalized rubric/result contracts, idempotency keys, asynchronous queue workers, retry policy and cancellation. Retain the deterministic baseline for regression comparisons.
-3. **Safe test cases:** separate sandbox service with signed test bundles, hidden cases, explicit input/output contracts, resource budgets, network isolation, and adversarial sandbox verification. Never execute submitted code in the API process.
-4. **LLM-assisted feedback:** opt-in provider adapter with environment credentials, strict structured outputs, rubric-grounded feedback, model/prompt/version metadata, latency/token budgets, and a clear distinction between deterministic score and model judgment.
-5. **Judge quality lab:** curated human-labeled cases, train/evaluation splits, inter-rater agreement, false-positive/negative analysis, prompt-injection fixtures, reproducibility reports, uncertainty thresholds, and human escalation. Compare judge upgrades against the baseline before rollout.
-6. **Recruiter-facing extensions:** authenticated dashboard, evaluation comparison reports, observability metrics, deployment guide, dependency scanning, and repeatable load testing with documented concurrency limits.
+Implemented foundations include versioned modes and cases, confidential response projections,
+rotating sessions, scoped access management, private worker transport and advisory AI/human
+review. Their verification scope and outstanding execution blocker are recorded in
+[V0.3_VERIFICATION.md](V0.3_VERIFICATION.md).
 
-Success is measured by quality and reproducibility on held-out cases, cost/latency budgets, sandbox containment, and clear human override paths. An LLM score alone is not an objective correctness oracle.
+1. **Qualify controlled execution:** use an explicitly approved isolated Linux environment
+   with enforced memory, PID and CPU limits; run the real adversarial integration suite and
+   correct-versus-wrong browser workflow. Keep execution unavailable until qualification.
+2. **Public sandbox architecture:** stronger isolation than shared-kernel Docker, independent
+   security review, per-tenant quotas, queue isolation, abuse controls and incident response.
+   Existing trusted-local execution must never become a public sandbox by changing a flag.
+3. **Operational readiness:** HTTPS and secret rotation, PostgreSQL concurrency/load tests,
+   backup/restore drills, distributed rate limits, monitoring and accessibility coverage.
+4. **Judge quality lab:** curated human-labelled held-out examples, inter-rater agreement,
+   false-positive/negative analysis, prompt-injection fixtures, cost/latency measurements and
+   human escalation. Compare provider/prompt upgrades against the deterministic baseline.
+5. **Evaluation orchestration:** asynchronous jobs, cancellation, idempotency keys, signed
+   test bundles and durable retry policies while preserving immutable historical evidence.
+
+AI feedback remains fallible and advisory; it does not establish correctness or replace the
+original deterministic result. Paid-provider validation requires separate authorization.

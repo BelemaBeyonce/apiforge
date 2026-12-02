@@ -1,3 +1,5 @@
+> Historical v0.2 baseline record. Current v0.3 contracts/results are documented in API.md, AUTHENTICATION.md and V0.3_VERIFICATION.md.
+
 # Frontend delivery verification
 
 Executed locally on 2026-12-01 from backend baseline `87640c1`, branch `feat/frontend`.

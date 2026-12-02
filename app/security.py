@@ -87,7 +87,12 @@ def current_user(
             family is None
             or family.revoked
             or family.user_id != user.id
-            or family.expires_at.replace(tzinfo=UTC) <= datetime.now(UTC)
+            or (
+                family.expires_at.replace(tzinfo=UTC)
+                if family.expires_at.tzinfo is None
+                else family.expires_at
+            )
+            <= datetime.now(UTC)
         ):
             raise unauthorized
     return user

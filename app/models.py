@@ -25,6 +25,10 @@ class Task(Base):
     __tablename__ = "tasks"
     __table_args__ = (
         CheckConstraint("revision >= 1", name="ck_task_revision"),
+        CheckConstraint(
+            "evaluation_mode IS NULL OR evaluation_mode IN ('text','static','functional','hybrid')",
+            name="ck_task_evaluation_mode",
+        ),
         CheckConstraint("difficulty IN ('easy','medium','hard')", name="ck_task_difficulty"),
     )
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -130,6 +134,10 @@ class BootstrapState(Base):
 
 class SessionFamily(Base):
     __tablename__ = "session_families"
+    __table_args__ = (
+        CheckConstraint("token_version >= 1", name="ck_session_version"),
+        CheckConstraint("length(csrf_hash) = 64", name="ck_session_csrf_hash"),
+    )
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     token_version: Mapped[int] = mapped_column(Integer)
@@ -141,6 +149,7 @@ class SessionFamily(Base):
 
 class RefreshCredential(Base):
     __tablename__ = "refresh_credentials"
+    __table_args__ = (CheckConstraint("length(token_hash) = 64", name="ck_refresh_hash"),)
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     family_id: Mapped[str] = mapped_column(
         ForeignKey("session_families.id", ondelete="CASCADE"), index=True

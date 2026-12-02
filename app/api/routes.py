@@ -60,7 +60,7 @@ def list_tasks(
     if not include_archived:
         filters.append(Task.archived_at.is_(None))
     if language is not None:
-        filters.append(Task.language == language)
+        filters.append(Task.language == language.strip().lower())
     if difficulty is not None:
         filters.append(Task.difficulty == difficulty)
     total = db.scalar(select(func.count()).select_from(Task).where(*filters))
@@ -216,6 +216,20 @@ def capabilities(actor: Actor):
     enabled = (
         settings.functional_enabled and settings.functional_trusted_local and actor.role == "admin"
     )
+    if enabled:
+        import httpx
+
+        try:
+            with httpx.Client(trust_env=False, follow_redirects=False, timeout=2) as client:
+                enabled = (
+                    client.get(
+                        settings.runner_url + "/ready",
+                        headers={"X-Runner-Key": settings.runner_token.get_secret_value()},
+                    ).status_code
+                    == 200
+                )
+        except httpx.HTTPError:
+            enabled = False
     return {
         "functional_execution": enabled,
         "execution_scope": "controlled_local_only",

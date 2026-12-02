@@ -24,8 +24,8 @@ configure_logging(settings.log_level)
 logger = logging.getLogger("apiforge")
 app = FastAPI(
     title="APIForge — Python Backend & AI Evaluation Lab",
-    version="0.2.0",
-    description="Deterministic reference evaluation. Submitted text is never executed.",
+    version="0.3.0",
+    description="Text, static Python and explicitly gated local functional evaluation. Public untrusted execution is disabled.",
     responses={
         status: {"model": ErrorResponse, "description": description}
         for status, description in {

@@ -48,3 +48,19 @@ workers/daemon, egress enforcement, signed immutable images and patching, durabl
 queues, distributed quotas, cancellation/reconciliation and orphan reaper, audit/alerting,
 secret minimization, tenant-separated storage and incident procedures, hostile benchmark
 and escape testing. Public enablement requires separate explicit approval and infrastructure.
+
+
+## Observed resource-enforcement failure and mandatory gate
+
+The current managed rootless daemon reports CgroupVersion=2, CgroupDriver=none,
+MemoryLimit=false, PidsLimit=false and CPUCfsQuota=false. A 512 MiB test allocation
+succeeded with --memory=128m, proving those flags were not enforcing the requested
+boundary. Earlier semantic Docker examples are NOT secure-execution acceptance evidence.
+
+The final worker and capability endpoint now fail closed unless the daemon reports
+memory/PID/CPU cgroup support and seccomp. There is no environment bypass flag. CI asserts
+that prerequisite before opting into real execution. Local blocked execution cases are
+reported as unavailable/skipped, not silently counted as passes. No privileged daemon,
+additional capability or public execution infrastructure was enabled to bypass this limit.
+A qualified isolated Linux daemon with delegated cgroups is required to complete the secure
+acceptance suite. Routine non-execution app, protocol and fail-closed tests remain runnable.

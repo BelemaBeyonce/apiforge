@@ -32,11 +32,17 @@ const nav = [
   { to: "/app/ai-reviews", label: "AI reviews", icon: Sparkles },
 ];
 export function Shell() {
-  const { user, logout } = useSession();
+  const { user, logout, restoring } = useSession();
   const { theme, toggle } = usePreferences();
   const [open, setOpen] = useState(false);
   const [compact, setCompact] = useState(false);
   const location = useLocation();
+  if (restoring)
+    return (
+      <div role="status" className="standalone">
+        Restoring your session…
+      </div>
+    );
   if (!user) return <Navigate to="/login" replace />;
   const title =
     [
@@ -120,7 +126,7 @@ export function Shell() {
           </a>
           <span className="version">
             <span className="status-dot" />
-            APIForge · v0.2
+            APIForge · v0.3
           </span>
         </div>
       </aside>

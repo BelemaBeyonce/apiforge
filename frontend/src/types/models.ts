@@ -14,7 +14,7 @@ export type Page<T> = {
 // These two backend routes intentionally lack response_model declarations. Audited
 // against app/api/ai.py and app/api/routes.py; never inferred from mock fixtures.
 export type AIPage = {
-  deterministic_score: number;
+  deterministic_score: number | null;
   engine_version: string;
   items: { result: AI; advisory_score_delta: number | null }[];
   limit: number;
@@ -24,9 +24,9 @@ export type AIPage = {
 export type Comparison = {
   left_id: number;
   right_id: number;
-  left_score: number;
-  right_score: number;
-  score_delta: number;
+  left_score: number | null;
+  right_score: number | null;
+  score_delta: number | null;
   same_task: boolean;
   same_rubric: boolean;
   same_engine: boolean;
@@ -34,3 +34,13 @@ export type Comparison = {
   right_feedback: Feedback[];
   warning: string;
 };
+
+export type Capabilities = {
+  functional_execution: boolean;
+  execution_scope: string;
+  ai_enabled: boolean;
+  modes: string[];
+  message: string;
+};
+export type FunctionalConfig = components["schemas"]["FunctionalConfig"];
+export type AccessUserPage = components["schemas"]["AccessUserPage"];

@@ -53,6 +53,9 @@ async function createTask(page: Page, title: string, python = false) {
   await page.getByLabel("Name", { exact: true }).fill("sorted");
   await page.getByLabel("Reference", { exact: true }).fill("sorted");
   if (python) {
+    await page
+      .getByRole("combobox", { name: "Evaluation mode", exact: true })
+      .selectOption("static");
     await page.getByLabel("Use Python syntax and concept evaluation").check();
     await page.getByLabel("functions", { exact: true }).check();
     await page.getByLabel("return statements", { exact: true }).check();
@@ -68,6 +71,8 @@ async function writeResponse(page: Page, response: string) {
     name: "Assessment response editor",
   });
   await expect(input).toBeVisible({ timeout: 30000 });
+  await input.press("ControlOrMeta+a");
+  await input.press("Backspace");
   await input.fill(response);
 }
 async function submit(page: Page, response: string) {
@@ -112,7 +117,10 @@ test("registration, viewer permissions, reload and responsive navigation", async
     ),
   ).toBe(true);
   await page.reload();
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/app\/assessments$/);
+  await expect(
+    page.getByRole("heading", { name: "Assessments", exact: true }),
+  ).toBeVisible();
 });
 
 test("complete assessment lifecycle, Monaco submissions, comparison, AI, user administration and archive", async ({
@@ -128,7 +136,12 @@ test("complete assessment lifecycle, Monaco submissions, comparison, AI, user ad
   await expect(
     page.getByText(`ASSESSMENT #${id} / REVISION 2`, { exact: true }),
   ).toBeVisible();
-  await page.getByLabel("User ID", { exact: true }).fill("3");
+  await page
+    .getByLabel("Search accounts", { exact: true })
+    .fill("reviewer@example.com");
+  await page
+    .getByRole("combobox", { name: "Account", exact: true })
+    .selectOption({ label: "reviewer@example.com · evaluator" });
   await page
     .getByRole("combobox", { name: "Permission", exact: true })
     .selectOption("editor");
@@ -240,7 +253,12 @@ test("Python static evaluation, unsaved navigation, resize, reset and rejected i
 }) => {
   await login(page, "evaluator");
   const id = await createTask(page, `Python-${Date.now()}`, true);
-  await page.getByLabel("User ID", { exact: true }).fill("3");
+  await page
+    .getByLabel("Search accounts", { exact: true })
+    .fill("reviewer@example.com");
+  await page
+    .getByRole("combobox", { name: "Account", exact: true })
+    .selectOption({ label: "reviewer@example.com · evaluator" });
   await page
     .getByRole("combobox", { name: "Permission", exact: true })
     .selectOption("editor");
@@ -415,4 +433,30 @@ test("read-only shared access stays enforced by the real backend", async ({
       })
     ).status(),
   ).toBe(403);
+});
+
+test("restored sessions coordinate refresh across tabs and revoke on sign-out", async ({
+  page,
+  context,
+  request,
+}) => {
+  await login(page, "admin");
+  const second = await context.newPage();
+  await second.goto("/app");
+  await expect(
+    second.getByRole("heading", { name: "Welcome back, admin." }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Welcome back, admin." }),
+  ).toBeVisible();
+  await signout(page);
+  await expect(second).toHaveURL(/\/login$/);
+  const cookies = await context.cookies();
+  expect(cookies.some((cookie) => cookie.name === "af_refresh")).toBe(false);
+  const refresh = await request.post(
+    "http://127.0.0.1:8010/api/v1/auth/refresh",
+  );
+  expect(refresh.status()).toBe(401);
+  await second.close();
 });

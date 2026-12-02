@@ -1,161 +1,122 @@
-# APIForge frontend
+# APIForge v0.3 frontend
 
-A React workspace for the existing authenticated FastAPI assessment API. Build. Assess.
-Evaluate. Improve. Implementation lives on `feat/frontend`; nothing is merged or deployed
-by frontend tooling.
+React 19, strict TypeScript, Vite 7, Tailwind 4, owned Radix/shadcn-style UI primitives,
+Lucide, TanStack Query, React Router, RHF/Zod, Monaco and Recharts. npm lockfile is committed;
+Node 24 is recommended. No backend/provider secrets belong in VITE_ variables.
 
-## Stack and structure
+## Run on Windows Git Bash
 
-React 19, strict TypeScript, Vite 7, Tailwind 4, owned shadcn-style Radix primitives,
-Lucide, React Router, TanStack Query, React Hook Form/Zod, locally bundled Monaco,
-Recharts, Vitest/Testing Library and Playwright. npm lockfile captures compatible versions.
-Node 24 and Python 3.12+ are recommended.
-
-- `src/app`: routes and guarded application shell.
-- `src/features`: authentication, dashboard, assessments, evaluations, AI review, administration.
-- `src/components`: owned UI primitives, shared errors, pagination, result presentation.
-- `src/services/api.ts`: centralized fetch, bearer headers, AbortSignal, error envelope.
-- `src/types`: generated current OpenAPI contract plus explicitly audited untyped routes.
-- `src/lib/preferences.tsx`: non-sensitive local theme/font preferences.
-- `src/tests`, `e2e`: isolated frontend tests and real backend/browser workflows.
-- `scripts/e2e_backend.py`: disposable database, migrations and synthetic integration users.
-
-## Run locally (Linux / Windows Git Bash)
-
-From the repository root (keep your existing `.env` and database if already configured):
+From the root checkout (preserve existing `.env`, `.venv` and SQLite data):
 
 ```bash
-python -m venv .venv
-# Linux:
-source .venv/bin/activate
-# Windows Git Bash instead:
-# source .venv/Scripts/activate
+py -3.14 -m venv .venv-v03
+source .venv-v03/Scripts/activate
 python -m pip install -r requirements-dev.lock
 python -m pip install --no-deps -e .
-# Only if you do not already have .env:
-cp .env.example .env
+test -f .env || cp .env.example .env
+# Stop old writers and back up the existing DB before upgrading.
 alembic upgrade head
+# Fresh database only; enter your own credentials:
 python -m app.bootstrap
-# Enter your own email and a strong password at the prompts.
 uvicorn app.main:app --host 127.0.0.1 --port 8010 --reload --no-access-log
 ```
 
-Use a second terminal:
+Existing administrator? Skip bootstrap and use it. Public registration creates viewers.
+Python 3.12 is the reference CI/runtime; Python 3.14 is also regression-tested. Linux/macOS
+use `python3.12 -m venv .venv-v03` and `source .venv-v03/bin/activate` instead.
+
+Second terminal:
 
 ```bash
-cd frontend
+cd /path/to/apiforge/frontend
 npm ci
-cp .env.example .env.local
+test -f .env.local || cp .env.example .env.local
 npm run dev
 ```
 
-Open http://localhost:5173. Sign in with the administrator you bootstrapped. Public
-registration creates **viewers**; assign evaluator roles in People & permissions.
-Create an assessment in the UI, or seed existing samples from the root after setting
-`DEMO_ADMIN_EMAIL` to your actual administrator email: `python -m examples.seed`.
-Never bootstrap a second administrator; use authenticated user administration.
+Open http://localhost:5173. Default API proxy upstream is http://127.0.0.1:8010.
+Use VITE_API_BASE=/api/v1 and same-origin routing for sessions. Vite development/preview
+also proxies /docs, /redoc and /openapi.json. Separate-origin cookie SPA hosting is not
+supported by this client; do not weaken CORS to work around it.
 
-`VITE_API_BASE=/api/v1` is public browser config; `API_PROXY_TARGET` configures the
-Vite server's backend upstream, default http://127.0.0.1:8010. No VITE_ value is secret.
-The Vite development/preview proxy routes `/api`, `/docs`, `/redoc`, `/openapi.json`;
-no backend CORS changes are needed. For a separate production origin, configure explicit
-HTTPS CORS origins in FastAPI; never use wildcard origins.
+## Architecture
 
-## How to demonstrate
+- `src/app`, `components/layout`: routes, permission-aware shell, desktop/mobile navigation.
+- `features/auth`, `services/api.ts`: memory bearer, HttpOnly-cookie restoration, shared refresh,
+  origin/CSRF-compatible requests, expiry/error handling, logout/cache/tab invalidation.
+- `features/assessments`: modes, normalized language, rubric/categories, JSON case builder,
+  private configuration summaries, optimistic revision checks and searchable access assignment.
+- `features/evaluations`: locally bundled Monaco/workers, unsaved/reset/fullscreen/resize,
+  actual feedback, functional breakdown, retained history and comparisons.
+- `features/ai-reviews`: consent, real advisory status, provider/quality details and independent review.
+- `features/dashboard`, `administration`, `pages`: scoped real metrics, accounts and preferences.
+- `types`: generated current OpenAPI plus explicitly audited dictionary-route contracts.
+- `src/tests`, `e2e`, `scripts/e2e_backend.py`: isolated tests and real backend/database/browser flows.
 
-1. Sign in as admin. Open the real-data overview; point out its bounded data scope.
-2. Create a task with categories/weighted criteria. Edit it and observe its revision.
-3. Open Evaluate, enter text/Python in Monaco, submit and inspect actual feedback.
-4. For Python static evaluation, enable syntax + functions/return concepts. Valid syntax
-   and detected AST concepts are evidence, not a functional correctness guarantee.
-5. Submit another response, open history, select two and compare rubric/engine/score.
-6. Request optional AI feedback. Consent is unchecked; external transmission requires
-   operator configuration plus explicit consent. Disabled AI returns an honest 503.
-7. Grant another evaluator editor access by their actual user ID. Sign in as that user
-   to accept/reject the first user's pending AI result with a human review note.
-8. Archive the task and show retained historical snapshots. Show viewer read-only controls
-   and an inaccessible user's 404 to explain backend access enforcement.
+## Demonstrate the product
 
-To demonstrate a synthetic AI integration locally, set `AI_ENABLED=true`, `AI_PROVIDER=mock`,
-`AI_ALLOW_EXTERNAL=false` in your backend environment and restart. The UI labels it as
-synthetic; no semantic model or external service is called. Real AI uses backend secrets,
-never frontend variables. Never describe mock output as model quality evidence.
+1. Sign in as admin. Create a text or Python static assessment, or explicitly seed synthetic
+   practice data with `python -m examples.seed_v03` after setting DEMO_ADMIN_EMAIL.
+2. Use the mode selector; language is normalized. Static checks do not establish logic correctness.
+3. Build functional cases with names, args/kwargs or stdin, expected values, weights and visibility;
+   reorder cases or choose a JSON template. Invalid JSON and schema fields get validation feedback.
+4. Functional configuration can be prepared even when execution is disabled. No execution action
+   is shown without an enabled/ready capability. Ordinary roles cannot enable experimental runs.
+5. On a qualified explicitly enabled Linux local worker, submit correct/incorrect even-filtering
+   code and inspect 100% vs 40%, not fabricated scores. See ../docs/FUNCTIONAL_EVALUATION.md.
+6. Compare history, inspect original revisions and archive while retaining results. Non-managers
+   cannot retrieve private references, hidden inputs/outputs or other authors' source.
+7. Search accounts by email and grant/revoke access as owner/admin. Viewer grants remain read-only.
+8. Reload to demonstrate secure session restoration, then sign out across tabs. Optional AI
+   remains clearly advisory; external transmission requires consent, and a different reviewer
+   must accept/reject it. A development mock is explicitly synthetic, not semantic model evidence.
 
-## Tests and build
+## Checks and production build
 
 ```bash
-cd frontend
 npm run typecheck
 npm run lint
 npm test
 npm run build
 npx playwright install chromium
-# Python must resolve to the environment with backend dependencies.
-npm run test:e2e
-# Test the built frontend instead of Vite dev:
 E2E_PRODUCTION=1 npm run test:e2e
-npm run preview -- --port 5173
+npm audit
 ```
 
-If Python is not on PATH, set `APIFORGE_PYTHON` to its executable. Linux example:
-`APIFORGE_PYTHON=../.venv/bin/python npm run test:e2e` (the command runs from repo root,
-so prefer an absolute path). Windows Git Bash: activate the root `.venv` first so `python`
-resolves correctly, then run npm commands. On Linux, Playwright may require browser system
-libraries; `npx playwright install --with-deps chromium` installs them on supported hosts.
-
-E2E always starts its own backend on 8010 and frontend on 5173 and refuses existing servers.
-Stop your local servers first. It sets the database URL before application imports, migrates
-an OS temporary SQLite database, generates a random JWT secret and random test password,
-and creates synthetic users. It never reads/writes your configured development database.
-No production AI is called. Trace artifacts may contain synthetic credentials; keep them
-short lived and never run this suite with production accounts.
-
-Backend regression commands (repository root):
+Activate the root venv before E2E or set APIFORGE_PYTHON to an absolute executable. Tests
+own 5173/8010 and optionally 8012; they refuse existing servers, generate synthetic secrets
+and migrate temporary databases. No developer DB or paid model is touched. Playwright may
+need supported Linux system libraries (`npx playwright install --with-deps chromium`).
+Controlled acceptance is opt-in and requires enforceable Docker resource limits. Default
+runs omit that one execution scenario; report the omission. CI explicitly verifies host
+capabilities and opts into the qualified scenario rather than silently passing an unsafe run:
 
 ```bash
-pytest --cov=app --cov-report=term-missing --cov-fail-under=90
-ruff check .
-ruff format --check .
+export RUNNER_IMAGE="$(docker image inspect python:3.12-slim --format '{{.Id}}')"
+RUN_CONTROLLED_TESTS=1 E2E_PRODUCTION=1 npm run test:e2e
 ```
 
-Frontend CI is `.github/workflows/frontend.yml`. Existing backend CI and its coverage
-threshold are preserved. Actual local results and caveats: `docs/FRONTEND_VERIFICATION.md`.
+To regenerate types, run `python -m examples.export_openapi` from the root, then
+`npm run generate:types` here. Do not invent API fields. Serve `dist/` with an SPA fallback,
+HTTPS and same-origin API reverse proxying. `nginx.conf` is an un-deployed starting template;
+Vite preview is local QA, not production hosting. Fonts/Monaco are self-hosted. Large lazy
+Monaco and app chunks still need performance budgeting/compression/cache policy.
 
-## Production preparation
+## Security and limitations
 
-`npm run build` creates `frontend/dist`. Serve it with an SPA fallback and same-origin API
-reverse proxy; `nginx.conf` is a reviewed starting template, not an executed deployment.
-Update its filesystem root/upstream and add TLS, host restrictions, operational monitoring
-and rate limits for your environment. Vite's preview server is only for local validation.
-Monaco and fonts are bundled locally, with no editor CDN dependency. Monaco is a large,
-lazy-loaded browser asset; budget caching/compression for it. Recharts loads with overview.
-The Nginx template adds a self-only application CSP with inline styles for Monaco/Recharts;
-Swagger documentation is proxied separately because its assets use upstream CDNs.
+No unsafe HTML rendering, persistent authentication token storage or submission logging.
+CSRF cookie/header is non-secret and tied to the server family hash; refresh credentials
+are HttpOnly. Logout cannot guarantee remote revocation if networking fails. Legacy bearer
+migration, session retention, production origin settings and rollback are in
+../docs/AUTHENTICATION.md. UI permissions guide behavior; FastAPI enforces all access.
 
-## Security and known limitations
+Search/category filters and overview metrics disclose loaded scope; they are not global
+analytics. User/AI legacy pages lack totals. Static scores remain syntax/concept evidence.
+Functional execution is not public sandboxing and the current Cloud daemon may be blocked
+by missing cgroup enforcement. AI is fallible, requires human judgment, and real external
+provider verification is pending explicit authorization. No dedicated learner submission
+role, password reset or profile editing is invented. Automated accessibility checks cover
+representative pages, not full WCAG certification.
 
-- JWT lives only in module memory, never localStorage, sessionStorage or cookies. Reload
-  signs out. Logout clears queries and bearer state; tokens remain valid on the backend
-  until expiry or administrative token-version revocation. No refresh, password reset,
-  server logout or profile-update API exists. An HttpOnly session BFF is future work.
-- Query caches are cleared and in-flight queries canceled on logout, user switch and 401.
-  An expiry timer also clears the session. Client role checks only guide UI; FastAPI owns
-  authorization. Viewer write controls are hidden; shared evaluator writes can be denied.
-- **Backend security limitation:** TaskRead and evaluation snapshots expose reference
-  answers to authorized readers. Workspace omission is not confidentiality. Do not deploy
-  for secret-answer exams without redacted backend schemas. No backend rewrite was made.
-- No global history, AI queue, search, category filter, metrics, grant-list or effective
-  permission endpoint. History/AI use explicit task/evaluation selectors. Search/categories
-  filter only the loaded page. Dashboard reads at most 100 tasks × 100 evaluations with
-  concurrency 5 and labels truncation. User/AI pages lack totals and may have an empty final
-  page. Access management uses known user IDs; grant lists are not fabricated.
-- Supported evaluation is inert text matching or Python syntax/AST checks. Experimental
-  Docker execution services are not exposed by a public route; no Run Code button exists.
-- AI scores remain advisory. Separate authorized requester/reviewer actors are required;
-  backend 409 handles races/self-review. Failed provider requests have no invented score.
-- All errors retain actual status, safe message, validation paths and request ID. Network
-  failures have a fallback. No unsafe HTML rendering or client logging of tokens/submissions.
-- New deployments still need real provider acceptance testing, PostgreSQL operational
-  validation, broader browser/screen-reader review and production security review.
-
-See `../docs/FRONTEND_INTEGRATION.md` for endpoint mapping and audit decisions.
+Actual results/blockers: ../docs/V0.3_VERIFICATION.md. Independent frontend/backend workflows
+remain in .github/workflows; local success alone does not establish a hosted Actions result.

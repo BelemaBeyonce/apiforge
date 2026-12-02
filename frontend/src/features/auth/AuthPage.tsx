@@ -129,7 +129,7 @@ export function AuthPage({
             </Link>
           </p>
           <small className="muted">
-            Your session stays in memory. Reloading this page signs you out.
+            Your session is restored securely using an HttpOnly cookie.
           </small>
         </div>
       </div>

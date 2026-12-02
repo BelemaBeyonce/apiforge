@@ -1,3 +1,5 @@
+> Historical v0.2 baseline record. Current v0.3 contracts/results are documented in API.md, AUTHENTICATION.md and V0.3_VERIFICATION.md.
+
 # Frontend integration audit
 
 Baseline `87640c1736a311f16ebd2801a02a8691f9f3ef4c`, branch `feat/frontend`.

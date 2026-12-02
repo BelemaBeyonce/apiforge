@@ -41,7 +41,7 @@ def test_all_read_surfaces_redact_without_mutating_history(
     task_data["criteria"][0]["name"] = SECRET
     task = client.post(f"{PREFIX}/tasks", json=task_data).json()
     evaluation = client.post(
-        f"{PREFIX}/tasks/{task['id']}/evaluations", json={"response": "stable"}
+        f"{PREFIX}/tasks/{task['id']}/evaluations", json={"response": "PRIVATE-SUBMISSION stable"}
     ).json()
     # Persist provider text deliberately containing a confidential historical answer.
     from app.config import settings
@@ -81,6 +81,8 @@ def test_all_read_surfaces_redact_without_mutating_history(
         response = client.get(PREFIX + url, headers=headers)
         assert response.status_code == 200, response.text
         assert (SECRET in response.text) is management, url
+        if not management:
+            assert "PRIVATE-SUBMISSION" not in response.text
     # Owner/admin continue to see the original stored snapshot, not a redacted mutation.
     original = client.get(f"{PREFIX}/evaluations/{evaluation['id']}").json()
     assert original["task_snapshot"]["criteria"][0]["reference"] == SECRET

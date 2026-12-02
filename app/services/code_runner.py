@@ -93,6 +93,7 @@ def run_python(code: str, timeout: int = 5) -> dict:
 HARNESS = r"""
 import contextlib, io, json, sys
 request = json.loads(sys.stdin.read())
+class UnsupportedOutput(Exception): pass
 try:
     if request["assignment_type"] == "script":
         sys.stdin = io.StringIO(request["stdin"])
@@ -105,7 +106,10 @@ try:
             if not callable(function):
                 raise LookupError("missing_function")
             value = function(*request["args"], **request["kwargs"])
-        packet = json.dumps({"value": value}, allow_nan=False)
+        try:
+            packet = json.dumps({"value": value}, allow_nan=False)
+        except (ValueError, TypeError, RecursionError):
+            raise UnsupportedOutput()
         sys.stdout.write(packet)
 except BaseException as error:
     sys.stderr.write(type(error).__name__)
@@ -113,9 +117,34 @@ except BaseException as error:
 """
 
 
+def resource_limits_available(docker_host: str) -> bool:
+    """Flags are not enforcement: rootless daemons without cgroup delegation must fail closed."""
+    import json
+
+    try:
+        info = subprocess.run(
+            ["docker", "--host", docker_host, "info", "--format", "{{json .}}"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=2,
+            check=False,
+        )
+        if info.returncode:
+            return False
+        data = json.loads(info.stdout)
+        return (
+            all(data.get(name) is True for name in ("MemoryLimit", "PidsLimit", "CPUCfsQuota"))
+            and data.get("CgroupDriver") not in {None, "none"}
+            and any("name=seccomp" in option for option in data.get("SecurityOptions", []))
+        )
+    except (OSError, ValueError, TypeError, subprocess.SubprocessError):
+        return False
+
+
 def run_isolated(request: dict, *, timeout: float, image: str, docker_host: str) -> dict:
     """Private Linux worker only. All container bytes remain untrusted return data."""
     import json
+    import os
     import re
     import selectors
     import time
@@ -124,6 +153,12 @@ def run_isolated(request: dict, *, timeout: float, image: str, docker_host: str)
 
     if not re.fullmatch(r"sha256:[a-f0-9]{64}", image) or not docker_host.startswith("unix:///"):
         return {"status": "infrastructure_unavailable", "reason": "invalid_worker_configuration"}
+    if not resource_limits_available(docker_host):
+        return {
+            "status": "infrastructure_unavailable",
+            "reason": "resource_limits_unavailable",
+            "duration_ms": 0,
+        }
     name = f"apiforge-controlled-{uuid.uuid4().hex}"
     docker = ["docker", "--host", docker_host]
     command = docker + [
@@ -182,11 +217,13 @@ def run_isolated(request: dict, *, timeout: float, image: str, docker_host: str)
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
         )
-        process.stdin.write(json.dumps(request, allow_nan=False).encode())
-        process.stdin.close()
+        payload = json.dumps(request, allow_nan=False).encode()
+        written = 0
+        os.set_blocking(process.stdin.fileno(), False)
         output = bytearray()
         with selectors.DefaultSelector() as selector:
             selector.register(process.stdout, selectors.EVENT_READ)
+            selector.register(process.stdin, selectors.EVENT_WRITE)
             while True:
                 now = time.monotonic()
                 if running_since is None and now >= next_inspection:
@@ -209,11 +246,40 @@ def run_isolated(request: dict, *, timeout: float, image: str, docker_host: str)
                         "reason": "container_startup_timeout",
                     }
                     break
-                if not selector.select(timeout=0.05):
+                events = selector.select(timeout=0.05)
+                for key, _ in events:
+                    if key.fileobj is process.stdin:
+                        try:
+                            written += os.write(
+                                process.stdin.fileno(), payload[written : written + 4096]
+                            )
+                        except BlockingIOError:
+                            continue
+                        if written == len(payload):
+                            selector.unregister(process.stdin)
+                            process.stdin.close()
+                if not any(key.fileobj is process.stdout for key, _ in events):
                     continue
-                chunk = process.stdout.read1(4096)
+                chunk = os.read(process.stdout.fileno(), 4096)
                 if not chunk:
                     code = process.wait(timeout=1)
+                    disposition = subprocess.run(
+                        docker
+                        + ["inspect", "--format", "{{.State.Status}}|{{.State.ExitCode}}", name],
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.PIPE,
+                        timeout=2,
+                        check=False,
+                    )
+                    if (
+                        disposition.returncode
+                        or disposition.stdout.strip() != f"exited|{code}".encode()
+                    ):
+                        result = {
+                            "status": "infrastructure_unavailable",
+                            "reason": "container_state_unknown",
+                        }
+                        break
                     if code == 0:
                         if request["assignment_type"] == "script":
                             value = output.decode("utf-8", errors="strict")
@@ -224,7 +290,9 @@ def run_isolated(request: dict, *, timeout: float, image: str, docker_host: str)
                             value = packet["value"]
                             bounded_json(value)
                         result = {"status": "returned", "value": value, "reason": "returned"}
-                    elif code in (125, 126, 127):
+                    elif (
+                        code in (125, 126, 127) or running_since is None or written != len(payload)
+                    ):
                         result = {
                             "status": "infrastructure_unavailable",
                             "reason": "container_unavailable",
@@ -233,6 +301,8 @@ def run_isolated(request: dict, *, timeout: float, image: str, docker_host: str)
                         reason = (
                             "missing_function"
                             if bytes(output) == b"LookupError"
+                            else "unsupported_output"
+                            if bytes(output) == b"UnsupportedOutput"
                             else "runtime_error"
                         )
                         result = {"status": "runtime_error", "reason": reason}
@@ -247,12 +317,22 @@ def run_isolated(request: dict, *, timeout: float, image: str, docker_host: str)
         result = {"status": "infrastructure_unavailable", "reason": "worker_protocol_error"}
     finally:
         if process is not None:
-            if process.poll() is None:
-                process.kill()
+            try:
+                if process.poll() is None:
+                    try:
+                        process.kill()
+                    except ProcessLookupError:
+                        pass
                 process.wait(timeout=2)
-            process.stdout.close()
-            if not process.stdin.closed:
-                process.stdin.close()
+            except subprocess.SubprocessError:
+                result = {
+                    "status": "infrastructure_unavailable",
+                    "reason": "client_shutdown_failed",
+                }
+            finally:
+                process.stdout.close()
+                if not process.stdin.closed:
+                    process.stdin.close()
         try:
             cleanup = subprocess.run(
                 docker + ["rm", "-f", name],

@@ -128,6 +128,57 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/capabilities": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Capabilities */
+    get: operations["capabilities_api_v1_capabilities_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/tasks/{task_id}/access": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Access */
+    get: operations["list_access_api_v1_tasks__task_id__access_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/tasks/{task_id}/eligible-users": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Eligible Users */
+    get: operations["eligible_users_api_v1_tasks__task_id__eligible_users_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/auth/register": {
     parameters: {
       query?: never;
@@ -207,6 +258,40 @@ export interface paths {
     /** Update User */
     put: operations["update_user_api_v1_users__user_id__put"];
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auth/refresh": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Refresh Session */
+    post: operations["refresh_session_api_v1_auth_refresh_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auth/logout": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Logout Session */
+    post: operations["logout_session_api_v1_auth_logout_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -298,6 +383,20 @@ export interface components {
       weaknesses: string[];
       /** Uncertainty */
       uncertainty: string;
+      /** Identified Issues */
+      identified_issues?: string[];
+      /** Suggested Improvements */
+      suggested_improvements?: string[];
+      /**
+       * Code Quality
+       * @default Not separately assessed
+       */
+      code_quality: string;
+      /**
+       * Reasoning Limitations
+       * @default Advisory review only
+       */
+      reasoning_limitations: string;
     };
     /** AIRead */
     AIRead: {
@@ -349,6 +448,30 @@ export interface components {
        * @enum {string}
        */
       permission: "reader" | "editor";
+    };
+    /** AccessUserPage */
+    AccessUserPage: {
+      /** Items */
+      items: components["schemas"]["AccessUserRead"][];
+      /** Total */
+      total: number;
+      /** Limit */
+      limit: number;
+      /** Offset */
+      offset: number;
+    };
+    /** AccessUserRead */
+    AccessUserRead: {
+      /** Id */
+      id: number;
+      /** Email */
+      email: string;
+      /** Role */
+      role: string;
+      /** Is Active */
+      is_active: boolean;
+      /** Permission */
+      permission?: ("reader" | "editor") | null;
     };
     /** Credentials */
     Credentials: {
@@ -429,13 +552,26 @@ export interface components {
       /** Task Id */
       task_id: number;
       /** Response */
-      response: string;
+      response: string | null;
+      /**
+       * Submission Redacted
+       * @default false
+       */
+      submission_redacted: boolean;
       /** Author Id */
       author_id: number | null;
       /** Status */
       status: string;
       /** Score */
-      score: number;
+      score: number | null;
+      /** Test Results */
+      test_results?: {
+        [key: string]: unknown;
+      }[];
+      /** Score Breakdown */
+      score_breakdown?: {
+        [key: string]: unknown;
+      };
       /** Feedback */
       feedback: components["schemas"]["Feedback"][];
       /** Task Snapshot */
@@ -472,6 +608,40 @@ export interface components {
       /** Reason */
       reason?: string | null;
     };
+    /** FunctionalConfig */
+    FunctionalConfig: {
+      /**
+       * Version
+       * @default 1
+       * @constant
+       */
+      version: 1;
+      /**
+       * Assignment Type
+       * @default function
+       * @enum {string}
+       */
+      assignment_type: "function" | "script";
+      /**
+       * Function Name
+       * @default
+       */
+      function_name: string;
+      /** Test Cases */
+      test_cases: components["schemas"]["TestCase"][];
+      /**
+       * Timeout Seconds
+       * @default 2
+       */
+      timeout_seconds: number;
+      /**
+       * Output Comparison
+       * @default exact
+       * @enum {string}
+       */
+      output_comparison: "exact" | "strip";
+      scoring?: components["schemas"]["Scoring"];
+    };
     /** HumanReview */
     HumanReview: {
       /**
@@ -482,6 +652,7 @@ export interface components {
       /** Note */
       note: string;
     };
+    JsonValue: unknown;
     /** PythonAssessmentConfig */
     PythonAssessmentConfig: {
       /**
@@ -508,6 +679,24 @@ export interface components {
        */
       weight: number;
     };
+    /** Scoring */
+    Scoring: {
+      /**
+       * Syntax
+       * @default 20
+       */
+      syntax: number;
+      /**
+       * Concepts
+       * @default 20
+       */
+      concepts: number;
+      /**
+       * Functional
+       * @default 60
+       */
+      functional: number;
+    };
     /** Submission */
     Submission: {
       /** Response */
@@ -529,11 +718,14 @@ export interface components {
       /** Expected Outcome */
       expected_outcome: string;
       /** Criteria */
-      criteria: components["schemas"]["Criterion"][];
+      criteria?: components["schemas"]["Criterion"][];
       /** Categories */
       categories?: components["schemas"]["RubricCategory"][];
       python_assessment?:
         components["schemas"]["PythonAssessmentConfig"] | null;
+      /** Evaluation Mode */
+      evaluation_mode?: ("text" | "static" | "functional" | "hybrid") | null;
+      functional_assessment?: components["schemas"]["FunctionalConfig"] | null;
     };
     /** TaskPage */
     TaskPage: {
@@ -559,14 +751,34 @@ export interface components {
        * @enum {string}
        */
       difficulty: "easy" | "medium" | "hard";
-      /** Expected Outcome */
-      expected_outcome: string;
       /** Criteria */
       criteria: components["schemas"]["Criterion"][];
       /** Categories */
-      categories?: components["schemas"]["RubricCategory"][];
-      python_assessment?:
-        components["schemas"]["PythonAssessmentConfig"] | null;
+      categories: components["schemas"]["RubricCategory"][];
+      python_assessment: components["schemas"]["PythonAssessmentConfig"] | null;
+      /** Evaluation Mode */
+      evaluation_mode: ("text" | "static" | "functional" | "hybrid") | null;
+      /** Functional Assessment */
+      functional_assessment: {
+        [key: string]: unknown;
+      } | null;
+      /** Expected Outcome */
+      expected_outcome: string | null;
+      /**
+       * Can Edit
+       * @default false
+       */
+      can_edit: boolean;
+      /**
+       * Can Manage Access
+       * @default false
+       */
+      can_manage_access: boolean;
+      /**
+       * Confidential Fields Redacted
+       * @default false
+       */
+      confidential_fields_redacted: boolean;
       /** Id */
       id: number;
       /** Revision */
@@ -602,13 +814,49 @@ export interface components {
       /** Expected Outcome */
       expected_outcome: string;
       /** Criteria */
-      criteria: components["schemas"]["Criterion"][];
+      criteria?: components["schemas"]["Criterion"][];
       /** Categories */
       categories?: components["schemas"]["RubricCategory"][];
       python_assessment?:
         components["schemas"]["PythonAssessmentConfig"] | null;
+      /** Evaluation Mode */
+      evaluation_mode?: ("text" | "static" | "functional" | "hybrid") | null;
+      functional_assessment?: components["schemas"]["FunctionalConfig"] | null;
       /** Expected Revision */
       expected_revision: number;
+    };
+    /** TestCase */
+    TestCase: {
+      /** Args */
+      args?: components["schemas"]["JsonValue"][];
+      /** Kwargs */
+      kwargs?: {
+        [key: string]: components["schemas"]["JsonValue"];
+      };
+      /**
+       * Stdin
+       * @default
+       */
+      stdin: string;
+      /** Name */
+      name: string;
+      /**
+       * Description
+       * @default
+       */
+      description: string;
+      expected: components["schemas"]["JsonValue"];
+      /**
+       * Weight
+       * @default 1
+       */
+      weight: number;
+      /**
+       * Visibility
+       * @default public
+       * @enum {string}
+       */
+      visibility: "public" | "hidden";
     };
     /** TokenRead */
     TokenRead: {
@@ -1913,6 +2161,320 @@ export interface operations {
       };
     };
   };
+  capabilities_api_v1_capabilities_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description Authentication required */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Permission denied */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Resource not found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Method not allowed */
+      405: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Validation failed */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Rate limited */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Database unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
+  list_access_api_v1_tasks__task_id__access_get: {
+    parameters: {
+      query?: {
+        limit?: number;
+        offset?: number;
+      };
+      header?: never;
+      path: {
+        task_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AccessUserPage"];
+        };
+      };
+      /** @description Authentication required */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Permission denied */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Resource not found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Method not allowed */
+      405: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Validation failed */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Rate limited */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Database unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
+  eligible_users_api_v1_tasks__task_id__eligible_users_get: {
+    parameters: {
+      query: {
+        search: string;
+        limit?: number;
+        offset?: number;
+      };
+      header?: never;
+      path: {
+        task_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AccessUserPage"];
+        };
+      };
+      /** @description Authentication required */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Permission denied */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Resource not found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Method not allowed */
+      405: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Validation failed */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Rate limited */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Database unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
   register_api_v1_auth_register_post: {
     parameters: {
       query?: never;
@@ -2351,6 +2913,206 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["UserRead"];
         };
+      };
+      /** @description Authentication required */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Permission denied */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Resource not found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Method not allowed */
+      405: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Validation failed */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Rate limited */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Database unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
+  refresh_session_api_v1_auth_refresh_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TokenRead"];
+        };
+      };
+      /** @description Authentication required */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Permission denied */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Resource not found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Method not allowed */
+      405: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Validation failed */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Rate limited */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Database unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
+  logout_session_api_v1_auth_logout_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Authentication required */
       401: {

@@ -103,3 +103,25 @@ def test_transport_fail_closed_does_not_return_zero(monkeypatch):
     )
     assert results[0].status == "infrastructure_unavailable"
     assert results[0].value is None
+
+
+def test_worker_readiness_requires_identity_and_available_image(worker, monkeypatch):
+    import subprocess
+    from types import SimpleNamespace
+
+    assert worker.get("/ready").status_code == 403
+    headers = {"X-Runner-Key": "w" * 40}
+    monkeypatch.setenv("RUNNER_IMAGE", "sha256:" + "a" * 64)
+    monkeypatch.setattr(runner, "resource_limits_available", lambda _: True)
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=0))
+    assert worker.get("/ready", headers=headers).status_code == 200
+    runner.quarantined.set()
+    assert worker.get("/ready", headers=headers).status_code == 503
+
+
+def test_private_worker_rejects_oversized_body_before_parsing(worker):
+    response = worker.post(
+        "/evaluate", content=b"x" * 262145, headers={"Content-Type": "application/json"}
+    )
+    assert response.status_code == 413
+    assert response.json()["error"]["code"] == "request_limit"

@@ -92,6 +92,9 @@ def evaluation_read(db: Session, evaluation: Evaluation, actor: User) -> dict:
     manage = can_manage(db, task, actor)
     result = EvaluationRead.model_validate(evaluation).model_dump()
     if not manage:
+        if evaluation.author_id != actor.id:
+            result["response"] = None
+            result["submission_redacted"] = True
         result["task_snapshot"] = public_snapshot(result["task_snapshot"])
         result["feedback"] = feedback_read(result["feedback"], False)
         # New test result projection will redact all non-public cases here too.

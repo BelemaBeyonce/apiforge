@@ -6,17 +6,22 @@ from uuid import uuid4
 from fastapi.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from app.config import settings
-
 
 class RequestLimits:
-    def __init__(self, app: ASGIApp):
+    def __init__(self, app: ASGIApp, max_bytes: int | None = None):
         self.app = app
+        self.max_bytes = max_bytes
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        if self.max_bytes is None:
+            from app.config import settings
+
+            limit = settings.max_request_bytes
+        else:
+            limit = self.max_bytes
         raw_length = dict(scope.get("headers", [])).get(b"content-length")
         try:
             length = int(raw_length) if raw_length is not None else 0
@@ -25,7 +30,7 @@ class RequestLimits:
         except ValueError:
             await self.reject(scope, receive, send, 400, "Invalid Content-Length")
             return
-        if length > settings.max_request_bytes:
+        if length > limit:
             await self.reject(scope, receive, send, 413, "Request body exceeds configured limit")
             return
         messages, size = [], 0
@@ -36,7 +41,7 @@ class RequestLimits:
                     if message["type"] == "http.disconnect":
                         return
                     size += len(message.get("body", b""))
-                    if size > settings.max_request_bytes:
+                    if size > limit:
                         await self.reject(
                             scope, receive, send, 413, "Request body exceeds configured limit"
                         )

@@ -44,7 +44,7 @@ export function AIReviews({ evaluation }: { evaluation: Evaluation }) {
             <Sparkles size={20} /> AI feedback & human review
           </h2>
         </div>
-        <Badge>Deterministic score: {evaluation.score}</Badge>
+        <Badge>Deterministic score: {evaluation.score ?? "Not scored"}</Badge>
       </div>
       <p className="muted">
         AI never replaces your deterministic score. Availability and provider
@@ -84,15 +84,15 @@ export function AIReviews({ evaluation }: { evaluation: Evaluation }) {
               checked={consent}
               onChange={(e) => setConsent(e.target.checked)}
             />
-            I consent to sending this submission, assessment snapshot, reference
-            rubric and deterministic feedback to the operator-configured
-            external AI provider.
+            I consent to sending this submission, public challenge details and
+            redacted evaluation evidence to the operator-configured external AI
+            provider.
           </label>
           <p className="muted">
             Consent starts unchecked. External providers require it; a
             development mock may accept a request without external transmission.
           </p>
-          <Button disabled={busy}>
+          <Button disabled={busy || evaluation.score === null}>
             <Sparkles size={15} />
             {busy ? "Requesting feedback…" : "Request AI feedback"}
           </Button>
@@ -197,6 +197,36 @@ function AIReviewCard({
             </div>
           </div>
           <p className="notice">Uncertainty: {r.feedback.uncertainty}</p>
+          {r.feedback.code_quality && (
+            <p>
+              <strong>Code quality:</strong> {r.feedback.code_quality}
+            </p>
+          )}
+          {!!r.feedback.identified_issues?.length && (
+            <>
+              <h4>Identified issues</h4>
+              <ul>
+                {r.feedback.identified_issues.map((issue, index) => (
+                  <li key={index}>{issue}</li>
+                ))}
+              </ul>
+            </>
+          )}
+          {!!r.feedback.suggested_improvements?.length && (
+            <>
+              <h4>Suggested improvements</h4>
+              <ul>
+                {r.feedback.suggested_improvements.map((item, index) => (
+                  <li key={index}>{item}</li>
+                ))}
+              </ul>
+            </>
+          )}
+          {r.feedback.reasoning_limitations && (
+            <p className="muted">
+              Reasoning limits: {r.feedback.reasoning_limitations}
+            </p>
+          )}
         </>
       )}
       {r.error_code && (
@@ -305,8 +335,8 @@ export function AIReviewPage() {
         description="Advisory feedback, explicit consent, independent judgment."
       />
       <p className="notice">
-        There is no global AI queue API. Select an assessment and evaluation to
-        inspect its review history.
+        Choose an assessment and submission to view its advisory feedback and
+        independent reviews.
       </p>
       <TaskPicker
         value={task}
@@ -335,7 +365,8 @@ export function AIReviewPage() {
                 )}
               {history.data?.items.map((e) => (
                 <option key={e.id} value={e.id}>
-                  #{e.id} · {e.score}/100 · {utc(e.created_at)}
+                  #{e.id} · {e.score === null ? "Not scored" : `${e.score}/100`}{" "}
+                  · {utc(e.created_at)}
                 </option>
               ))}
             </select>

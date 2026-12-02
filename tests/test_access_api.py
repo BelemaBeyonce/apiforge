@@ -20,6 +20,8 @@ def isolate_rate_limit(monkeypatch):
 
 
 def create_user(client, name, role="evaluator"):
+    # These helper identities represent independent clients, not an account switch.
+    client.cookies.clear()
     credentials = {
         "email": f"{name}@example.com",
         "password": PASSWORD,

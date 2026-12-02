@@ -2,7 +2,7 @@ services:
   api:
     build: .
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${API_PORT:-8000}:8000"
     environment:
       DATABASE_URL: sqlite:////data/apiforge.db
       LOG_LEVEL: ${LOG_LEVEL:-INFO}

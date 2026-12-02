@@ -132,7 +132,9 @@ export function Library() {
           <ErrorState error={query.error} retry={() => void query.refetch()} />
         ) : !items.length ? (
           <Empty title="No matching assessments">
-            Try another filter, or create an assessment.
+            {user?.role === "viewer"
+              ? "Ask an assessment manager to share a challenge with you, or try another filter."
+              : "Create your first assessment or try another filter."}
           </Empty>
         ) : cards ? (
           <div className="assessment-grid">

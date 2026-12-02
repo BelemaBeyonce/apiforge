@@ -81,9 +81,11 @@ export function Dashboard() {
       <ErrorState error={query.error} retry={() => void query.refetch()} />
     );
   const { tasks, evaluations, truncated } = query.data;
-  const average = evaluations.length
+  const average = evaluations.some((e) => e.score !== null)
     ? Math.round(
-        (evaluations.reduce((sum, e) => sum + e.score, 0) /
+        (evaluations
+          .filter((e) => e.score !== null)
+          .reduce((sum, e) => sum + (e.score ?? 0), 0) /
           evaluations.length) *
           10,
       ) / 10
@@ -98,6 +100,16 @@ export function Dashboard() {
       count: tasks.items.filter((t) => t.language === name).length,
     }),
   );
+  const modes = ["text", "static", "functional", "hybrid"].map((name) => ({
+    name,
+    count: tasks.items.filter(
+      (task) =>
+        (task.evaluation_mode ||
+          (task.language === "python" && task.python_assessment ? "static" : "text")) === name,
+    ).length,
+  }));
+  const checks = evaluations.flatMap((e) => e.test_results || []);
+  const passedChecks = checks.filter((test) => test.status === "passed").length;
   const trend = evaluations
     .slice(-20)
     .map((e) => ({ name: `#${e.id}`, score: e.score }));
@@ -163,7 +175,7 @@ export function Dashboard() {
           {
             label: "Loaded evaluations",
             value: evaluations.length,
-            foot: "Static and reference-based results",
+            foot: "Recorded evaluations, not necessarily passing results",
             icon: CheckCheck,
           },
           {
@@ -193,6 +205,23 @@ export function Dashboard() {
           </section>
         ))}
       </div>
+      <section className="panel padded">
+        <h2>Evaluation modes</h2>
+        <div className="row wrap">
+          {modes.map((mode) => (
+            <Badge key={mode.name}>
+              {mode.name}: {mode.count}
+            </Badge>
+          ))}
+        </div>
+        <p className="muted">
+          {checks.length
+            ? `${passedChecks} of ${checks.length} functional checks passed in the loaded evaluation records.`
+            : "No functional test results in the loaded records."}{" "}
+          Evaluation completion means analysis finished; it does not establish
+          correctness.
+        </p>
+      </section>
       <div className="dashboard-charts">
         <section className="panel padded">
           <div className="section-heading">
@@ -248,7 +277,8 @@ export function Dashboard() {
                 <summary>Score data in text</summary>
                 {trend.map((t) => (
                   <p key={t.name}>
-                    {t.name}: {t.score}/100
+                    {t.name}:{" "}
+                    {t.score === null ? "Not scored" : `${t.score}/100`}
                   </p>
                 ))}
               </details>
@@ -336,8 +366,7 @@ export function Dashboard() {
                     </small>
                   </div>
                   <span className="mono">
-                    {e.score}
-                    <small className="muted"> /100</small>
+                    {e.score === null ? "Not scored" : `${e.score}/100`}
                   </span>
                   <ArrowRight size={15} />
                 </Link>

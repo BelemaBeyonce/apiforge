@@ -129,7 +129,7 @@ def test_missing_and_invalid_ids(client, task_data):
 def test_health_docs_and_malformed_json(client):
     assert client.get(ROOT + "/health").json() == {"status": "ok"}
     assert client.get("/docs").status_code == 200
-    assert client.get("/openapi.json").json()["info"]["version"] == "0.2.0"
+    assert client.get("/openapi.json").json()["info"]["version"] == "0.3.0"
     response = client.post(
         ROOT + "/tasks", content="{", headers={"Content-Type": "application/json"}
     )
@@ -163,3 +163,19 @@ def test_supported_language_is_normalized(client, task_data):
     response = client.post(ROOT + "/tasks", json={**task_data, "language": "  Python  "})
     assert response.status_code == 201
     assert response.json()["language"] == "python"
+
+
+def test_legacy_non_python_config_keeps_text_scoring(client, task_data):
+    task = client.post(
+        ROOT + "/tasks",
+        json={**task_data, "language": "javascript", "python_assessment": {"syntax_check": True}},
+    )
+    assert task.status_code == 201, task.text
+    result = client.post(
+        ROOT + f"/tasks/{task.json()['id']}/evaluations", json={"response": "sorted stable"}
+    )
+    assert result.status_code == 201
+    assert result.json()["score"] == 100
+    assert result.json()["engine_version"] == "deterministic-v2"
+    page = client.get(ROOT + "/tasks?language=%20JAVASCRIPT%20").json()
+    assert page["total"] == 1

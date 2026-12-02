@@ -1,11 +1,13 @@
+import { ConfigurationSummary } from "./ConfigurationSummary";
+import { AccessManager } from "./AccessManager";
 import { Link, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Archive, ArrowRight, Pencil, Shield } from "lucide-react";
+import { Archive, ArrowRight, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { useTask } from "./queries";
 import { useSession } from "../auth/session";
-import { api, ApiError, json } from "../../services/api";
+import { api, ApiError } from "../../services/api";
 import {
   Badge,
   ErrorState,
@@ -23,31 +25,16 @@ export function AssessmentDetail() {
   const [archive, setArchive] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
-  const [userId, setUserId] = useState("");
-  const [permission, setPermission] = useState("reader");
   if (query.isPending) return <Loading />;
   if (query.error)
     return (
       <ErrorState error={query.error} retry={() => void query.refetch()} />
     );
   const t = query.data;
-  const staff = user?.role !== "viewer";
-  const grant = user?.role === "admin" || t.owner_id === user?.id;
-  async function changeAccess(revoke: boolean) {
-    setBusy(true);
-    setError(undefined);
-    try {
-      await api(`/tasks/${id}/access/${userId}`, {
-        method: revoke ? "DELETE" : "PUT",
-        ...(revoke ? {} : { body: json({ permission }) }),
-      });
-      toast.success(revoke ? "Access revoked" : "Access saved");
-    } catch (e) {
-      setError(e);
-    } finally {
-      setBusy(false);
-    }
-  }
+  const staff = !!t.can_edit;
+  const grant =
+    user?.role === "admin" ||
+    (user?.role === "evaluator" && t.owner_id === user?.id);
   return (
     <>
       <PageTitle
@@ -87,30 +74,22 @@ export function AssessmentDetail() {
       </div>
       {staff && !grant && (
         <p className="notice">
-          Shared assessment: the API does not report reader versus editor
-          access. Write actions are checked by the backend and may be denied.
+          This shared assessment is available with your assigned access
+          permissions.
         </p>
       )}
       <div className="detail-grid">
         <section className="panel padded">
           <h2>The challenge</h2>
           <p className="pre-wrap">{t.description}</p>
-          <h3>Expected outcome</h3>
-          <p className="pre-wrap muted">{t.expected_outcome}</p>
-          <h3>Evaluation configuration</h3>
-          <p className="muted">
-            {t.python_assessment
-              ? "Python static analysis: rubric text rules are not used for scoring."
-              : "Deterministic weighted text rubric."}
-          </p>
-          {t.python_assessment && (
-            <pre>{JSON.stringify(t.python_assessment, null, 2)}</pre>
+          {!t.confidential_fields_redacted && (
+            <>
+              <h3>Expected outcome</h3>
+              <p className="pre-wrap muted">{t.expected_outcome}</p>
+            </>
           )}
-          <h3>Reference rubric</h3>
-          <p className="warning">
-            References are available to authorized API readers. This is not a
-            confidential exam.
-          </p>
+          <ConfigurationSummary task={t} />
+          {!t.confidential_fields_redacted && <h3>Private reference rubric</h3>}
           {t.criteria.map((c) => (
             <div className="rubric-display" key={c.name}>
               <div className="row between">
@@ -140,65 +119,7 @@ export function AssessmentDetail() {
               </Link>
             </Button>
           </section>
-          {grant && (
-            <section className="panel padded">
-              <h3>
-                <Shield size={17} /> Access management
-              </h3>
-              <p className="muted">
-                Grant or revoke using a known user ID. The API does not provide
-                a grant list.
-              </p>
-              <form
-                className="stack"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void changeAccess(false);
-                }}
-              >
-                <label>
-                  User ID
-                  <input
-                    type="number"
-                    min={1}
-                    required
-                    value={userId}
-                    onChange={(e) => setUserId(e.target.value)}
-                  />
-                </label>
-                <label>
-                  Permission
-                  <select
-                    value={permission}
-                    onChange={(e) => setPermission(e.target.value)}
-                  >
-                    <option>reader</option>
-                    <option>editor</option>
-                  </select>
-                </label>
-                <div className="row">
-                  <Button disabled={busy || !!t.archived_at}>
-                    Grant access
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={
-                      busy || !/^[1-9]\d*$/.test(userId) || !!t.archived_at
-                    }
-                    onClick={() => void changeAccess(true)}
-                  >
-                    Revoke
-                  </Button>
-                </div>
-              </form>
-              {t.archived_at && (
-                <small className="muted">
-                  Backend access changes require an active task.
-                </small>
-              )}
-            </section>
-          )}
+          {grant && <AccessManager id={t.id} archived={!!t.archived_at} />}
           {staff && !t.archived_at && (
             <section className="panel padded">
               <h3>Archive assessment</h3>

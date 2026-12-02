@@ -5,6 +5,10 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.14"]
     services:
       postgres:
         image: postgres:16-alpine
@@ -20,16 +24,24 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: ${{ matrix.python }}
           cache: pip
           cache-dependency-path: requirements-dev.lock
       - run: pip install -r requirements-dev.lock && pip install --no-deps -e .
       - run: ruff check . && ruff format --check .
-      - run: pytest --cov=app --cov-report=term-missing --cov-fail-under=90
+      - name: Prepare controlled synthetic execution image
+        run: |
+          python -c 'from app.services.code_runner import resource_limits_available; assert resource_limits_available("unix:///var/run/docker.sock"), "Enforced Docker memory/PID/CPU limits are required"'
+          docker pull python:3.12-slim
+      - run: RUN_CONTROLLED_TESTS=1 pytest tests integration --cov=app --cov-report=term-missing --cov-fail-under=90
+      - run: pip-audit -r requirements.lock
+        if: matrix.python == '3.12'
       - name: PostgreSQL migration and API integration
         env:
           DATABASE_URL: postgresql+psycopg://apiforge@localhost:5432/apiforge
         run: |
+          python -c 'import psycopg; db=psycopg.connect("host=localhost user=apiforge dbname=postgres", autocommit=True); db.execute("CREATE DATABASE apiforge_preservation"); db.close()'
+          TEST_POSTGRES_URL=postgresql+psycopg://apiforge@localhost:5432/apiforge_preservation pytest tests/test_v03_migration_preservation.py -q
           alembic upgrade head
           alembic check
           export DEMO_ADMIN_EMAIL=ci-admin@example.com

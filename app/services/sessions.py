@@ -76,6 +76,12 @@ def clear_cookies(response):
 
 def start(db: Session, user: User, request: Request, response: Response):
     check_origin(request)
+    prior = request.cookies.get(refresh_name(), "")
+    previous = db.get(RefreshCredential, digest(prior)) if prior else None
+    if previous:
+        old_family = db.get(SessionFamily, previous.family_id)
+        if old_family:
+            old_family.revoked = True
     raw, csrf_token = token_urlsafe(48), token_urlsafe(32)
     family = SessionFamily(
         id=str(uuid4()),

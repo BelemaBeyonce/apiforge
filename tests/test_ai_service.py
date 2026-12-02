@@ -410,3 +410,46 @@ def test_multiple_ai_evaluations_preserve_history(context):
     )
 
     assert len(records) == 2
+
+
+@pytest.mark.parametrize("test_status,executed", [("not_evaluated", False), ("passed", True)])
+def test_ai_evidence_redacts_hidden_references_and_never_invents_execution(
+    context, test_status, executed
+):
+    import json
+
+    original = context["evaluation"]
+    snapshot = {
+        **original.task_snapshot,
+        "expected_outcome": "PRIVATE-REFERENCE",
+        "functional_assessment": {
+            "test_cases": [
+                {
+                    "name": "hidden",
+                    "visibility": "hidden",
+                    "args": ["PRIVATE-INPUT"],
+                    "expected": "PRIVATE-EXPECTED",
+                }
+            ]
+        },
+    }
+    original.task_snapshot = snapshot
+    original.test_results = [
+        {
+            "status": test_status,
+            "visibility": "hidden",
+            "args": ["PRIVATE-INPUT"],
+            "expected": "PRIVATE-EXPECTED",
+        }
+    ]
+    context["db"].commit()
+    captured = []
+
+    class Provider:
+        def evaluate(self, payload):
+            captured.append(payload)
+            return ai.MockProvider().evaluate(payload)
+
+    request_feedback(context, Provider())
+    assert captured[0]["execution_evidence"]["executed"] is executed
+    assert "PRIVATE-" not in json.dumps(captured[0])

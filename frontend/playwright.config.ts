@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 import { randomBytes } from "node:crypto";
 process.env.E2E_PASSWORD ||= randomBytes(24).toString("base64url");
+process.env.RUNNER_TOKEN ||= randomBytes(32).toString("base64url");
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: false,
@@ -15,6 +16,18 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [
+    ...(process.env.RUN_CONTROLLED_TESTS === "1"
+      ? [
+          {
+            command: `${process.env.APIFORGE_PYTHON || "python"} -m uvicorn app.runner:app --host 127.0.0.1 --port 8012 --no-access-log`,
+            cwd: "..",
+            url: "http://127.0.0.1:8012/openapi.json",
+            reuseExistingServer: false,
+            timeout: 60000,
+            env: { RUNNER_TRUSTED_LOCAL: "true" },
+          },
+        ]
+      : []),
     {
       command: `${process.env.APIFORGE_PYTHON || "python"} frontend/scripts/e2e_backend.py`,
       cwd: "..",

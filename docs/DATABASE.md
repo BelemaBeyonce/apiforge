@@ -1,48 +1,65 @@
-# Database schema
+# APIForge v0.3 data and migrations
+
+SQLAlchemy portable JSON and ordinary relational keys support SQLite development and
+PostgreSQL. Migrations are explicit; starting the API does not create tables. UTC datetimes
+are aware in PostgreSQL; SQLite stores UTC values without timezone markers.
 
 ```mermaid
 erDiagram
-    TASKS ||--o{ EVALUATIONS : owns
-    TASKS {
-        integer id PK
-        string title
-        text description
-        string language
-        string difficulty
-        text expected_outcome
-        json criteria
-        integer revision
-        datetime created_at
-        datetime updated_at
-    }
-    EVALUATIONS {
-        integer id PK
-        integer task_id FK
-        text response
-        float score
-        json feedback
-        json task_snapshot
-        string engine_version
-        datetime created_at
-    }
+    USERS ||--o{ TASKS : owns
+    USERS ||--o{ TASK_ACCESS : receives
+    TASKS ||--o{ TASK_ACCESS : grants
+    TASKS ||--o{ EVALUATIONS : retains
+    USERS ||--o{ EVALUATIONS : authors
+    EVALUATIONS ||--o{ AI_EVALUATIONS : advises
+    USERS ||--o{ SESSION_FAMILIES : authenticates
+    SESSION_FAMILIES ||--o{ REFRESH_CREDENTIALS : rotates
 ```
 
-The diagram below describes the original MVP tables; the current schema additionally includes users, task_access, ai_evaluations and bootstrap_state. Task owner_id/archived_at/python_assessment and evaluation author_id are nullable. See app/models.py and the authenticated migration for the full schema. Integer primary keys are database-generated. Task language and difficulty and evaluation task ID have indexes. Criteria, feedback, and snapshots use portable SQLAlchemy JSON rather than PostgreSQL-specific JSONB. Text length and enum limits are enforced by the API, not SQLite column width. Direct database writers must preserve those invariants.
+| Table | Important fields / invariants |
+|---|---|
+| users | unique normalized email, Argon2 hash, admin/evaluator/viewer constraint, active flag, token_version |
+| tasks | owner, soft archive, content, private references, categories/criteria JSON, revision>=1, difficulty, timestamps |
+| task_access | unique task/user pair, reader/editor constraint, user/task indexes and foreign keys |
+| evaluations | immutable response/score/feedback/snapshot/engine, author, status, created_at; task FK RESTRICT |
+| ai_evaluations | separate advisory feedback/provider/model/prompt metadata and human review; no score overwrite |
+| bootstrap_state | singleton operator bootstrap guard |
+| session_families | UUID, user FK/index, token version>=1, CSRF hash length64, expiry index, revoked/created fields |
+| refresh_credentials | SHA-256 hash PK length64, family FK/index, used_at for atomic one-time rotation; family delete cascades |
 
-An evaluation stores the response, a 0–100 score rounded to two decimal places, criterion results, engine version, and a complete task-input snapshot plus revision. Evaluations are immutable through the API. Snapshots support understanding historical scores after edits, and API task deletion now soft-archives the task. Current evaluation foreign keys use `ON DELETE RESTRICT` to retain history. SQLite connections explicitly enable foreign keys. Retention-sensitive deployments should replace deletion with archival or soft deletion.
+v0.3 adds nullable evaluation_mode and functional_assessment JSON to tasks. A DB check
+restricts non-null modes to text/static/functional/hybrid. Null mode preserves prior
+inference. Functional config version 1 holds validated cases and scoring settings. JSON
+contents/size/depth/finite values are validated at application boundaries; direct DB writers
+must preserve these invariants. Expected answers are never sent to execution containers.
 
-Dates are generated in UTC by the application. PostgreSQL preserves timezone information; SQLite stores timezone-naive values representing UTC, so clients must interpret those timestamps as UTC. Scores are floating point presentation values, not financial calculations.
+Evaluations gain test_results JSON and score_breakdown JSON, both non-null with empty
+legacy defaults. Score becomes nullable specifically for infrastructure-unavailable results;
+existing numeric scores remain unchanged. API projections redact stored private information
+without altering snapshots, user records or retained history. Submitted source is not a
+public reference answer: non-managers can see only their own source.
 
-## Migrations
+## Upgrade / rollback
 
 ```bash
+# Stop old app writers and back up the database first.
 alembic upgrade head
 alembic current
 alembic check
-# Destructive: removes application data; use only on a disposable database.
-alembic downgrade base
 ```
 
-The initial revision explicitly creates tables and indexes; it does not import live models into migration operations. `alembic check` detects model/schema drift. To extend the schema, modify models, run `alembic revision --autogenerate -m 'description'`, review the generated migration, and test upgrade/downgrade on disposable SQLite and PostgreSQL databases. Never edit an already-deployed revision.
+`0003_v03` follows `5beb88141925`. It does not delete/recreate user databases or recalculate
+history. SQLite batch changes run through the existing transactional migration environment,
+which restores/enforces foreign keys and checks referential integrity. PostgreSQL uses
+transactional DDL. Roundtrip/data-preservation tests exercise both backends on disposable data.
 
-SQLite is convenient for a local single-process demo. PostgreSQL is preferable for concurrent writers and production operations. Configuration supports SQLAlchemy's `postgresql+psycopg` URL; no queries rely on SQLite-specific functions. SQLite unit/API tests and PostgreSQL CI integration provide complementary checks, not a guarantee of identical concurrency behavior.
+Downgrade to v0.2 is supported only when no v0.3 mode/configuration or null-score evaluation
+would be silently discarded. It fails early with an explanatory error otherwise. Never
+manually delete real assessment/history data to bypass this guard. Export, back up and plan
+an explicit transformation/retention policy. Downgrade removes ephemeral refresh credentials,
+requiring reauthentication; rotate the JWT signing key when rolling back old session-unaware
+code. Destructive base downgrades belong only in disposable migration tests.
+
+Production needs backup/restore drills, encrypted connections/storage as appropriate,
+session retention cleanup and audited data-lifecycle policies. SQLite is for local development,
+not a guarantee of concurrent writer behavior identical to PostgreSQL.

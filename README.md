@@ -1,152 +1,176 @@
 # APIForge — Python Backend & AI Evaluation Lab
 
-A full-stack technical assessment workspace with React/TypeScript and a Python 3.12+ backend portfolio project for backend engineering, AI engineering, and code evaluation interviews. Create coding tasks, define a reference rubric, submit inert text responses, and inspect reproducible weighted scores and persisted feedback.
+**v0.3.0** · Build. Assess. Evaluate. Improve.
 
-APIForge evaluates inert text using weighted reference criteria or Python syntax/AST
-concept checks. It does not establish functional correctness and the HTTP API never
-executes submissions. Optional AI feedback stays advisory and requires independent human
-review. Experimental Docker execution services are development prototypes, not public API routes.
+A full-stack portfolio project for Python backend engineering, AI evaluation and API
+security. Design assessments, submit responses in Monaco, inspect versioned evaluation
+history, compare scores, request optional AI advice and record independent human reviews.
 
-## Full-stack workspace
-
-The Vite/React frontend lives in [frontend/](frontend/README.md). It includes a public
-landing page, memory-only JWT sessions, role-aware navigation, real-data overview,
-assessment/rubric management, Monaco evaluation workspace, snapshots/history/comparison,
-AI consent and independent human review, user administration and display preferences.
-
-Start the existing backend using the instructions below, using port **8010** for the
-frontend's default development proxy. Run `python -m app.bootstrap` once after migrations
-to create your own first administrator. In a second terminal:
-
-```bash
-cd frontend
-npm ci
-npm run dev
-```
-
-Open http://localhost:5173 and sign in. Public registration creates viewers. Read the
-[full setup and interview demo](frontend/README.md), [audited API mapping](docs/FRONTEND_INTEGRATION.md),
-and [executed frontend verification](docs/FRONTEND_VERIFICATION.md). Frontend work is on
-`feat/frontend`; it has not been pushed, merged or externally deployed by this delivery.
-
+Text and static Python evaluation work without Docker or paid credentials. Functional and
+hybrid Python evaluation use a **disabled-by-default, private controlled-local worker**.
+The worker refuses daemons without enforceable resource controls. This is not a public
+untrusted-code sandbox or a claim of production readiness.
 
 ## Features
 
-- Versioned FastAPI REST API with create, read, replace, and delete task operations.
-- Pydantic validation, bounded pagination, exact language/difficulty filters, consistent errors, request IDs.
-- Weighted exact/contains rules, configurable case sensitivity, per-criterion feedback, scores from 0–100.
-- SQLAlchemy persistence with SQLite locally and PostgreSQL via Psycopg; Alembic owns schema changes.
-- Immutable evaluation snapshots capture rubric, task content, revision, and engine version.
-- JSON application logs exclude submissions, query strings, credentials, and raw validation input.
-- Interactive Swagger UI, ReDoc, sample tasks, repeatable API demo, automated tests, Docker, and GitHub Actions.
+- FastAPI/Pydantic REST API, SQLAlchemy, SQLite development and PostgreSQL compatibility.
+- Alembic migrations preserve existing users, grants, assessments, scores, snapshots and AI records.
+- JWT roles/ownership plus rotating HttpOnly refresh sessions, CSRF checks and logout revocation.
+- Server-side redaction of private answers, hidden tests, other authors' source and historical data.
+- Text rubrics, Python syntax/concepts, versioned function/script cases and hybrid scoring.
+- Infrastructure failures are unscored (`score: null`), distinct from learner failure.
+- React/strict TypeScript/Vite frontend, TanStack Query, RHF/Zod, Monaco, Recharts and owned Radix/shadcn-style UI primitives.
+- Searchable assessment access management, effective permission flags, archival and comparisons.
+- Optional redacted AI advice with bounded provider calls, explicit consent, version tracking and a different authorized human reviewer.
+- Structured errors/logs, request limits, OpenAPI, real-backend Playwright tests and separate backend/frontend CI.
 
-## Local quick start
+## Windows Git Bash quick start
 
-Run from this repository root with Python 3.12 or newer:
+Use the v0.3 feature checkout (`feat/v0.3-evaluation-engine`). Python 3.12 is the reference
+runtime; Python 3.14 is supported by regression verification. Your existing Python 3.14
+installation can create a separate environment without replacing an old `.venv`:
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-# Windows PowerShell: .venv\Scripts\Activate.ps1
+cd /path/to/apiforge
+py -3.14 -m venv .venv-v03
+source .venv-v03/Scripts/activate
 python -m pip install -r requirements-dev.lock
 python -m pip install --no-deps -e .
-cp .env.example .env
+# Preserve an existing .env and database. Copy only on a fresh checkout:
+test -f .env || cp .env.example .env
+# Stop old app processes and back up your existing database before migrating.
 alembic upgrade head
+# Fresh database only; enter your own email/password (12+ characters):
 python -m app.bootstrap
-# Optional samples: set DEMO_ADMIN_EMAIL to your bootstrapped administrator email.
-# export DEMO_ADMIN_EMAIL='your-admin-email'
-# python -m examples.seed
 uvicorn app.main:app --host 127.0.0.1 --port 8010 --reload --no-access-log
 ```
 
-Visit [Swagger UI](http://127.0.0.1:8010/docs), [ReDoc](http://127.0.0.1:8010/redoc), or [health](http://127.0.0.1:8010/api/v1/health). The OpenAPI schema is at `/openapi.json`. Reload is for development. Migrations are explicit; starting the app does not silently create tables. Do not run multiple concurrent migration processes.
+If an administrator already exists, sign in with it; do not run bootstrap again.
+For stable development signing, generate your own `JWT_SECRET` once in ignored `.env`;
+never commit its value. Production requires an explicit secret.
 
-The dependency lock files capture the versions used for this delivery; `pyproject.toml` defines supported ranges. Re-resolve and audit dependencies deliberately before a public deployment. Runtime dependencies are in `requirements.lock`; HTTPX and Pytest are development tools.
+In a second Git Bash terminal:
+
+```bash
+cd /path/to/apiforge/frontend
+npm ci
+# Node.js 24 recommended.
+test -f .env.local || cp .env.example .env.local
+npm run dev
+```
+
+Open http://localhost:5173. API docs: http://127.0.0.1:8010/docs.
+Registration creates viewers; administrators assign evaluator roles. Use a same-origin
+frontend proxy for persistent sessions. No Docker is needed for normal text/static use.
+
+On Linux/macOS, use `python3.12 -m venv .venv-v03` and
+`source .venv-v03/bin/activate`, then the same install/migrate/start commands. Functional
+workers require a Linux host (for Windows use a suitable WSL2/Linux test environment).
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    HTTP[HTTP / Swagger] --> API[Routes and Pydantic validation]
-    API --> Service[Task business service]
-    Service --> Engine[Deterministic evaluator]
-    Service --> ORM[SQLAlchemy models and session]
-    ORM --> DB[(SQLite / PostgreSQL)]
-    Alembic[Alembic migrations] --> DB
+    UI[React SPA / Monaco] --> API[FastAPI routes / auth / redaction]
+    API --> Services[Task and evaluation services]
+    Services --> Text[Text / Python static checks]
+    Services --> DB[(SQLAlchemy / SQLite or PostgreSQL)]
+    Services --> Worker[Private authenticated local worker]
+    Worker --> Containers[Constrained disposable Python containers]
+    Services --> AI[Optional advisory provider]
+    AI --> Review[Independent human review]
 ```
 
-| Component | Responsibility |
+The API does not execute submissions or mount a Docker socket. Expected test answers stay
+outside submitted-code containers; trusted API logic compares candidate outputs. Every
+write captures the assessment revision; historical evaluations remain immutable. Deletes
+soft-archive tasks. Updates require `expected_revision`, archives require numeric `If-Match`.
+
+| Source | Responsibility |
 |---|---|
-| `app/main.py` | App assembly, error envelopes, request IDs, completion logs |
-| `app/api/routes.py` | HTTP routing, pagination and query filters |
-| `app/schemas.py` | Input limits, criterion definitions, response schemas |
-| `app/services/tasks.py` | Task writes, evaluation orchestration, snapshots and transactions |
-| `app/services/evaluator.py` | Pure deterministic scoring with no execution or external calls |
-| `app/models.py`, `app/database.py` | Persistence, request-scoped sessions, foreign key enforcement |
-| `app/config.py`, `app/logging.py` | Environment settings and JSON application logging |
-| `migrations/` | Explicit, reversible schema history |
-| `tests/` | Unit, API and migration tests on isolated temporary databases |
-| `examples/` | Sample tasks, idempotent seed command, repeatable demo |
+| `app/api`, `app/schemas.py` | Versioned routes, validated writes, separate read projections |
+| `app/services/presentation.py` | Central confidentiality decisions, including historical records |
+| `app/services/tasks.py`, `controlled_evaluation.py` | Authorization, persistence and trusted scoring |
+| `app/services/sessions.py`, `app/security.py` | Refresh families, CSRF, JWT and role/version checks |
+| `app/runner.py`, `app/services/code_runner.py` | Separate private worker, capability gate and bounded container lifecycle |
+| `app/services/ai.py` | Redacted evidence, provider budgets and advisory-only structured feedback |
+| `migrations/` | Explicit SQLite/PostgreSQL schema evolution |
+| `frontend/` | Feature-oriented SPA, generated API types, browser integration tests |
+| `tests/`, `integration/` | Non-execution regressions and explicitly gated real Docker acceptance |
 
-A request receives its own database session. Services commit each write transaction; session teardown closes and rolls back uncommitted work after failure. Lists use ascending IDs for deterministic ordering. Task replacement increments a revision; prior evaluation snapshots stay unchanged. Task deletion soft-archives the assessment and retains evaluations. Replacements require expected_revision and archival requires a numeric If-Match header; stale revisions return 409. JWT roles, ownership and explicit reader/editor grants determine access.
+## Tests
 
-## API at a glance
-
-All data endpoints use `/api/v1`. Data routes require Bearer JWT authentication. See the current [complete endpoint mapping](docs/FRONTEND_INTEGRATION.md), including authentication, access, users and AI.
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| GET | `/health` | Database connectivity/readiness |
-| POST | `/tasks` | Create task (201) |
-| GET | `/tasks` | List/filter tasks with `limit`, `offset`, `language`, `difficulty` |
-| GET | `/tasks/{id}` | Read task |
-| PUT | `/tasks/{id}` | Replace all editable fields with `expected_revision` |
-| DELETE | `/tasks/{id}` | Soft archive; numeric `If-Match` revision required (204) |
-| POST | `/tasks/{id}/evaluations` | Evaluate a text response (201) |
-| GET | `/tasks/{id}/evaluations` | Paginated task history |
-| GET | `/evaluations/{id}` | Read evaluation and historical rubric |
-
-See [complete API examples](docs/API.md), [database schema](docs/DATABASE.md), and [security boundaries](SECURITY.md).
-
-## Tests and quality checks
+On native Windows, use `pytest tests -q`; POSIX worker pipe simulations are platform-specific. The complete >=90% coverage gate runs on Linux (no execution/Docker is needed for that unit gate).
 
 ```bash
-pytest --cov=app --cov-report=term-missing --cov-fail-under=90
+# Venv active, from repository root. No execution/Docker required:
+pytest tests --cov=app --cov-report=term-missing --cov-fail-under=90
 ruff check .
 ruff format --check .
+# Run only on a qualified isolated test daemon; unsupported resource controls are refused:
+RUN_CONTROLLED_TESTS=1 pytest tests integration --cov=app --cov-report=term-missing --cov-fail-under=90
+# Schema checks use your configured migrated database (read-only drift inspection):
 alembic check
-python -m examples.demo --in-process
+# Dependency audit:
+pip-audit -r requirements.lock
 ```
-
-The demo uses your configured, migrated database, creates a temporary task, checks scores and validation, and deletes that task afterward. To exercise a running HTTP server instead:
 
 ```bash
-python -m examples.demo --url http://127.0.0.1:8000
+cd frontend
+npm run typecheck
+npm run lint
+npm test
+npm run build
+npx playwright install chromium
+E2E_PRODUCTION=1 npm run test:e2e
 ```
 
-Tests cover normal CRUD, filters, empty pages, Unicode case folding, score rounding, inert malicious-looking input, invalid payloads, unknown fields, missing resources, sanitized failures, snapshot retention, cascade deletion, and migration upgrade/downgrade/schema drift. See [executed verification results](docs/VERIFICATION.md). CI runs the suite, lint/format checks, PostgreSQL migration and API integration, and an image build. A workflow file does not imply a hosted GitHub run has occurred.
+Stop development servers first: E2E owns 5173/8010 and optionally 8012, refuses existing
+listeners and migrates temporary SQLite databases. It generates synthetic credentials;
+no developer database or paid provider is used. Default E2E excludes controlled execution;
+see [functional testing](docs/FUNCTIONAL_EVALUATION.md) for explicit secure opt-in.
 
-## Docker
+CI retains >=90% coverage, Python 3.12/3.14 regression, PostgreSQL preservation/drift/API
+checks, Docker build, frontend type/lint/unit/build/browser checks and dependency audits.
+A hosted run is only claimed when actually observed. See [v0.3 verification](docs/V0.3_VERIFICATION.md).
+
+## Optional demonstration data
 
 ```bash
-docker compose up --build -d api
-curl http://127.0.0.1:8000/api/v1/health
-docker compose exec api python -m examples.seed
-docker compose logs api
-docker compose down
+# Existing administrator required. Use your actual email, not a shipped credential:
+read -r -p 'Administrator email: ' DEMO_ADMIN_EMAIL
+export DEMO_ADMIN_EMAIL
+python -m examples.seed_v03
 ```
 
-SQLite persists in a named volume; `down` preserves it. The container runs as an unprivileged user. Host binding defaults to loopback. The single-service Compose command migrates before starting; for a multi-replica deployment use a separate migration job.
+This explicitly creates ten synthetic assessments and six real static evaluation records,
+idempotently. It refuses production. Functional configurations do not acquire fabricated
+scores when execution is unavailable. An explicit `--evaluate-functional` option requires
+a qualified enabled local worker; it evaluates three synthetic even-filtering submissions.
 
-For the PostgreSQL profile, set your own password (no default password is shipped):
+## Documentation and limits
 
-```bash
-read -s -p 'PostgreSQL password: ' POSTGRES_PASSWORD; echo
-export POSTGRES_PASSWORD
-docker compose --profile postgres up --build -d api-postgres
-curl http://127.0.0.1:8001/api/v1/health
-```
+- [Implementation/audit](docs/V0.3_IMPLEMENTATION.md)
+- [API contracts](docs/API.md) · [live schema snapshot](docs/openapi.json)
+- [Database/migrations](docs/DATABASE.md) · [authentication](docs/AUTHENTICATION.md)
+- [Evaluation engines and local worker](docs/FUNCTIONAL_EVALUATION.md)
+- [Execution threat model](docs/EXECUTION_THREAT_MODEL.md) · [security](SECURITY.md)
+- [Frontend setup, architecture and demo](frontend/README.md)
+- [Verification and infrastructure blockers](docs/V0.3_VERIFICATION.md)
 
-Set `POSTGRES_API_PORT=8011` if port 8001 is occupied. The default PostgreSQL username/database are `apiforge`. If you customize them, set `POSTGRES_DATABASE_URL=postgresql+psycopg://YOUR_USER@postgres:5432/YOUR_DB`. The password comes from `PGPASSWORD` inside the API container. For an externally managed database, set `DATABASE_URL=postgresql+psycopg://USER:PASSWORD@HOST:5432/DB` in your local environment and run migrations before starting Uvicorn. URL-encode credentials; require TLS using provider-specific connection parameters. Never commit `.env`.
+Static scores do not establish functional correctness. Functional tests establish behavior
+only for configured cases, not general correctness or algorithm quality. Docker alone is
+not sufficient isolation for hostile public submissions. Paid external AI has not been
+called without authorization; AI remains fallible and advisory. Loaded dashboard metrics
+are explicitly scoped, not global analytics. Stronger isolation, distributed quotas,
+operational review and broader accessibility testing remain prerequisites for public use.
 
+## Docker / PostgreSQL
 
+The existing `Dockerfile` runs the API as an unprivileged user and does not include a Docker
+socket mount. `API_PORT=8010 docker compose up --build -d api` uses a persistent SQLite named volume and
+migrates before startup; never use volume removal to upgrade user data. The existing
+PostgreSQL profile requires your own POSTGRES_PASSWORD. Local development with the frontend
+uses backend port 8010; use the appropriate host-port override when running containers.
+Configure HTTPS, secrets, explicit session origins and PostgreSQL before production. The
+private functional worker is not enabled by Compose and is rejected in production settings.

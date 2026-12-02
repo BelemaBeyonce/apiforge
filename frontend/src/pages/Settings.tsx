@@ -94,9 +94,9 @@ export function SettingsPage() {
         <section className="panel padded">
           <h2>Session management</h2>
           <p className="muted">
-            The access token lives only in memory. Reloading or signing out
-            clears the local session. Tokens already issued by the backend
-            remain valid until expiry or administrative revocation.
+            Access tokens remain in memory. An HttpOnly refresh cookie restores
+            your session after reload. Signing out revokes the current server
+            session and its access tokens.
           </p>
           <Button variant="outline" onClick={logout}>
             Sign out of this workspace

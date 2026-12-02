@@ -16,6 +16,10 @@ with tempfile.TemporaryDirectory(prefix="apiforge-e2e-") as directory:
         AI_ALLOW_EXTERNAL="false",
         AUTH_RATE_LIMIT="1000",
         LOG_LEVEL="ERROR",
+        FUNCTIONAL_ENABLED="true" if os.environ.get("RUN_CONTROLLED_TESTS") == "1" else "false",
+        FUNCTIONAL_TRUSTED_LOCAL="true"
+        if os.environ.get("RUN_CONTROLLED_TESTS") == "1"
+        else "false",
     )
     from alembic import command
     from alembic.config import Config

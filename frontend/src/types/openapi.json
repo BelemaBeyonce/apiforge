@@ -2,15 +2,13 @@
   "openapi": "3.1.0",
   "info": {
     "title": "APIForge \u2014 Python Backend & AI Evaluation Lab",
-    "description": "Deterministic reference evaluation. Submitted text is never executed.",
-    "version": "0.2.0"
+    "description": "Text, static Python and explicitly gated local functional evaluation. Public untrusted execution is disabled.",
+    "version": "0.3.0"
   },
   "paths": {
     "/api/v1/health": {
       "get": {
-        "tags": [
-          "operations"
-        ],
+        "tags": ["operations"],
         "summary": "Health",
         "operationId": "health_api_v1_health_get",
         "responses": {
@@ -117,9 +115,7 @@
     },
     "/api/v1/tasks": {
       "post": {
-        "tags": [
-          "tasks"
-        ],
+        "tags": ["tasks"],
         "summary": "Create Task",
         "operationId": "create_task_api_v1_tasks_post",
         "security": [
@@ -241,9 +237,7 @@
         }
       },
       "get": {
-        "tags": [
-          "tasks"
-        ],
+        "tags": ["tasks"],
         "summary": "List Tasks",
         "operationId": "list_tasks_api_v1_tasks_get",
         "security": [
@@ -309,11 +303,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "easy",
-                    "medium",
-                    "hard"
-                  ],
+                  "enum": ["easy", "medium", "hard"],
                   "type": "string"
                 },
                 {
@@ -430,9 +420,7 @@
     },
     "/api/v1/tasks/{task_id}": {
       "get": {
-        "tags": [
-          "tasks"
-        ],
+        "tags": ["tasks"],
         "summary": "Get Task",
         "operationId": "get_task_api_v1_tasks__task_id__get",
         "security": [
@@ -566,9 +554,7 @@
         }
       },
       "put": {
-        "tags": [
-          "tasks"
-        ],
+        "tags": ["tasks"],
         "summary": "Replace Task",
         "operationId": "replace_task_api_v1_tasks__task_id__put",
         "security": [
@@ -702,9 +688,7 @@
         }
       },
       "delete": {
-        "tags": [
-          "tasks"
-        ],
+        "tags": ["tasks"],
         "summary": "Delete Task",
         "operationId": "delete_task_api_v1_tasks__task_id__delete",
         "security": [
@@ -833,9 +817,7 @@
     },
     "/api/v1/tasks/{task_id}/evaluations": {
       "post": {
-        "tags": [
-          "evaluations"
-        ],
+        "tags": ["evaluations"],
         "summary": "Create Evaluation",
         "operationId": "create_evaluation_api_v1_tasks__task_id__evaluations_post",
         "security": [
@@ -969,9 +951,7 @@
         }
       },
       "get": {
-        "tags": [
-          "evaluations"
-        ],
+        "tags": ["evaluations"],
         "summary": "List Evaluations",
         "operationId": "list_evaluations_api_v1_tasks__task_id__evaluations_get",
         "security": [
@@ -1120,9 +1100,7 @@
     },
     "/api/v1/evaluations/{evaluation_id}": {
       "get": {
-        "tags": [
-          "evaluations"
-        ],
+        "tags": ["evaluations"],
         "summary": "Get Evaluation",
         "operationId": "get_evaluation_api_v1_evaluations__evaluation_id__get",
         "security": [
@@ -1248,9 +1226,7 @@
     },
     "/api/v1/tasks/{task_id}/access/{user_id}": {
       "put": {
-        "tags": [
-          "access"
-        ],
+        "tags": ["access"],
         "summary": "Grant Access",
         "operationId": "grant_access_api_v1_tasks__task_id__access__user_id__put",
         "security": [
@@ -1391,9 +1367,7 @@
         }
       },
       "delete": {
-        "tags": [
-          "access"
-        ],
+        "tags": ["access"],
         "summary": "Revoke Access",
         "operationId": "revoke_access_api_v1_tasks__task_id__access__user_id__delete",
         "security": [
@@ -1521,9 +1495,7 @@
     },
     "/api/v1/evaluations/{evaluation_id}/compare/{other_id}": {
       "get": {
-        "tags": [
-          "evaluations"
-        ],
+        "tags": ["evaluations"],
         "summary": "Compare Evaluations",
         "operationId": "compare_evaluations_api_v1_evaluations__evaluation_id__compare__other_id__get",
         "security": [
@@ -1654,11 +1626,430 @@
         }
       }
     },
+    "/api/v1/capabilities": {
+      "get": {
+        "tags": ["operations"],
+        "summary": "Capabilities",
+        "operationId": "capabilities_api_v1_capabilities_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/tasks/{task_id}/access": {
+      "get": {
+        "tags": ["access"],
+        "summary": "List Access",
+        "operationId": "list_access_api_v1_tasks__task_id__access_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Task Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessUserPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tasks/{task_id}/eligible-users": {
+      "get": {
+        "tags": ["access"],
+        "summary": "Eligible Users",
+        "operationId": "eligible_users_api_v1_tasks__task_id__eligible_users_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Task Id"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 100,
+              "title": "Search"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessUserPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/register": {
       "post": {
-        "tags": [
-          "authentication"
-        ],
+        "tags": ["authentication"],
         "summary": "Register",
         "operationId": "register_api_v1_auth_register_post",
         "requestBody": {
@@ -1777,9 +2168,7 @@
     },
     "/api/v1/auth/login": {
       "post": {
-        "tags": [
-          "authentication"
-        ],
+        "tags": ["authentication"],
         "summary": "Login",
         "operationId": "login_api_v1_auth_login_post",
         "requestBody": {
@@ -1898,9 +2287,7 @@
     },
     "/api/v1/auth/me": {
       "get": {
-        "tags": [
-          "authentication"
-        ],
+        "tags": ["authentication"],
         "summary": "Me",
         "operationId": "me_api_v1_auth_me_get",
         "responses": {
@@ -2014,9 +2401,7 @@
     },
     "/api/v1/users": {
       "get": {
-        "tags": [
-          "authentication"
-        ],
+        "tags": ["authentication"],
         "summary": "Users",
         "operationId": "users_api_v1_users_get",
         "security": [
@@ -2159,9 +2544,7 @@
     },
     "/api/v1/users/{user_id}": {
       "put": {
-        "tags": [
-          "authentication"
-        ],
+        "tags": ["authentication"],
         "summary": "Update User",
         "operationId": "update_user_api_v1_users__user_id__put",
         "security": [
@@ -2294,11 +2677,220 @@
         }
       }
     },
+    "/api/v1/auth/refresh": {
+      "post": {
+        "tags": ["authentication"],
+        "summary": "Refresh Session",
+        "operationId": "refresh_session_api_v1_auth_refresh_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": ["authentication"],
+        "summary": "Logout Session",
+        "operationId": "logout_session_api_v1_auth_logout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/evaluations/{evaluation_id}/ai": {
       "post": {
-        "tags": [
-          "AI evaluation"
-        ],
+        "tags": ["AI evaluation"],
         "summary": "Create Ai",
         "operationId": "create_ai_api_v1_evaluations__evaluation_id__ai_post",
         "security": [
@@ -2432,9 +3024,7 @@
         }
       },
       "get": {
-        "tags": [
-          "AI evaluation"
-        ],
+        "tags": ["AI evaluation"],
         "summary": "List Ai",
         "operationId": "list_ai_api_v1_evaluations__evaluation_id__ai_get",
         "security": [
@@ -2581,9 +3171,7 @@
     },
     "/api/v1/ai-evaluations/{ai_id}/review": {
       "post": {
-        "tags": [
-          "AI evaluation"
-        ],
+        "tags": ["AI evaluation"],
         "summary": "Human Review",
         "operationId": "human_review_api_v1_ai_evaluations__ai_id__review_post",
         "security": [
@@ -2719,9 +3307,7 @@
     },
     "/api/v1/live": {
       "get": {
-        "tags": [
-          "operations"
-        ],
+        "tags": ["operations"],
         "summary": "Liveness",
         "operationId": "liveness_api_v1_live_get",
         "responses": {
@@ -2828,9 +3414,7 @@
     },
     "/api/v1/ready": {
       "get": {
-        "tags": [
-          "operations"
-        ],
+        "tags": ["operations"],
         "summary": "Readiness",
         "operationId": "readiness_api_v1_ready_get",
         "responses": {
@@ -2973,6 +3557,34 @@
             "maxLength": 1000,
             "minLength": 1,
             "title": "Uncertainty"
+          },
+          "identified_issues": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Identified Issues"
+          },
+          "suggested_improvements": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Suggested Improvements"
+          },
+          "code_quality": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Code Quality",
+            "default": "Not separately assessed"
+          },
+          "reasoning_limitations": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Reasoning Limitations",
+            "default": "Advisory review only"
           }
         },
         "additionalProperties": false,
@@ -3118,19 +3730,77 @@
         "properties": {
           "permission": {
             "type": "string",
-            "enum": [
-              "reader",
-              "editor"
+            "enum": ["reader", "editor"],
+            "title": "Permission"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["permission"],
+        "title": "AccessInput"
+      },
+      "AccessUserPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AccessUserRead"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["items", "total", "limit", "offset"],
+        "title": "AccessUserPage"
+      },
+      "AccessUserRead": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "permission": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["reader", "editor"]
+              },
+              {
+                "type": "null"
+              }
             ],
             "title": "Permission"
           }
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "permission"
-        ],
-        "title": "AccessInput"
+        "required": ["id", "email", "role", "is_active"],
+        "title": "AccessUserRead"
       },
       "Credentials": {
         "properties": {
@@ -3149,10 +3819,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "email",
-          "password"
-        ],
+        "required": ["email", "password"],
         "title": "Credentials"
       },
       "Criterion": {
@@ -3165,11 +3832,7 @@
           },
           "kind": {
             "type": "string",
-            "enum": [
-              "exact",
-              "contains",
-              "regex"
-            ],
+            "enum": ["exact", "contains", "regex"],
             "title": "Kind"
           },
           "reference": {
@@ -3200,11 +3863,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "name",
-          "kind",
-          "reference"
-        ],
+        "required": ["name", "kind", "reference"],
         "title": "Criterion"
       },
       "ErrorBody": {
@@ -3237,12 +3896,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "code",
-          "message",
-          "details",
-          "request_id"
-        ],
+        "required": ["code", "message", "details", "request_id"],
         "title": "ErrorBody"
       },
       "ErrorDetail": {
@@ -3271,11 +3925,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "location",
-          "message",
-          "type"
-        ],
+        "required": ["location", "message", "type"],
         "title": "ErrorDetail"
       },
       "ErrorResponse": {
@@ -3285,9 +3935,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "error"
-        ],
+        "required": ["error"],
         "title": "ErrorResponse"
       },
       "EvaluationPage": {
@@ -3313,12 +3961,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "items",
-          "total",
-          "limit",
-          "offset"
-        ],
+        "required": ["items", "total", "limit", "offset"],
         "title": "EvaluationPage"
       },
       "EvaluationRead": {
@@ -3332,8 +3975,20 @@
             "title": "Task Id"
           },
           "response": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Response"
+          },
+          "submission_redacted": {
+            "type": "boolean",
+            "title": "Submission Redacted",
+            "default": false
           },
           "author_id": {
             "anyOf": [
@@ -3351,8 +4006,28 @@
             "title": "Status"
           },
           "score": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Score"
+          },
+          "test_results": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Test Results"
+          },
+          "score_breakdown": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Score Breakdown"
           },
           "feedback": {
             "items": {
@@ -3451,14 +4126,62 @@
         ],
         "title": "Feedback"
       },
+      "FunctionalConfig": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Version",
+            "default": 1
+          },
+          "assignment_type": {
+            "type": "string",
+            "enum": ["function", "script"],
+            "title": "Assignment Type",
+            "default": "function"
+          },
+          "function_name": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Function Name",
+            "default": ""
+          },
+          "test_cases": {
+            "items": {
+              "$ref": "#/components/schemas/TestCase"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Test Cases"
+          },
+          "timeout_seconds": {
+            "type": "number",
+            "maximum": 3.0,
+            "minimum": 0.25,
+            "title": "Timeout Seconds",
+            "default": 2
+          },
+          "output_comparison": {
+            "type": "string",
+            "enum": ["exact", "strip"],
+            "title": "Output Comparison",
+            "default": "exact"
+          },
+          "scoring": {
+            "$ref": "#/components/schemas/Scoring"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["test_cases"],
+        "title": "FunctionalConfig"
+      },
       "HumanReview": {
         "properties": {
           "decision": {
             "type": "string",
-            "enum": [
-              "accepted",
-              "rejected"
-            ],
+            "enum": ["accepted", "rejected"],
             "title": "Decision"
           },
           "note": {
@@ -3470,22 +4193,15 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "decision",
-          "note"
-        ],
+        "required": ["decision", "note"],
         "title": "HumanReview"
       },
+      "JsonValue": {},
       "PythonAssessmentConfig": {
         "properties": {
           "assignment_type": {
             "type": "string",
-            "enum": [
-              "script",
-              "function",
-              "class",
-              "concept"
-            ],
+            "enum": ["script", "function", "class", "concept"],
             "title": "Assignment Type",
             "default": "script"
           },
@@ -3525,10 +4241,36 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "name"
-        ],
+        "required": ["name"],
         "title": "RubricCategory"
+      },
+      "Scoring": {
+        "properties": {
+          "syntax": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Syntax",
+            "default": 20
+          },
+          "concepts": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Concepts",
+            "default": 20
+          },
+          "functional": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Functional",
+            "default": 60
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Scoring"
       },
       "Submission": {
         "properties": {
@@ -3541,9 +4283,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "response"
-        ],
+        "required": ["response"],
         "title": "Submission"
       },
       "TaskInput": {
@@ -3569,11 +4309,7 @@
           },
           "difficulty": {
             "type": "string",
-            "enum": [
-              "easy",
-              "medium",
-              "hard"
-            ],
+            "enum": ["easy", "medium", "hard"],
             "title": "Difficulty"
           },
           "expected_outcome": {
@@ -3588,7 +4324,6 @@
             },
             "type": "array",
             "maxItems": 50,
-            "minItems": 1,
             "title": "Criteria"
           },
           "categories": {
@@ -3597,13 +4332,34 @@
             },
             "type": "array",
             "maxItems": 10,
-            "minItems": 1,
             "title": "Categories"
           },
           "python_assessment": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/PythonAssessmentConfig"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evaluation_mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["text", "static", "functional", "hybrid"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evaluation Mode"
+          },
+          "functional_assessment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FunctionalConfig"
               },
               {
                 "type": "null"
@@ -3618,8 +4374,7 @@
           "description",
           "language",
           "difficulty",
-          "expected_outcome",
-          "criteria"
+          "expected_outcome"
         ],
         "title": "TaskInput"
       },
@@ -3646,57 +4401,33 @@
           }
         },
         "type": "object",
-        "required": [
-          "items",
-          "total",
-          "limit",
-          "offset"
-        ],
+        "required": ["items", "total", "limit", "offset"],
         "title": "TaskPage"
       },
       "TaskRead": {
         "properties": {
           "title": {
             "type": "string",
-            "maxLength": 200,
-            "minLength": 1,
             "title": "Title"
           },
           "description": {
             "type": "string",
-            "maxLength": 20000,
-            "minLength": 1,
             "title": "Description"
           },
           "language": {
             "type": "string",
-            "maxLength": 40,
-            "minLength": 1,
-            "pattern": "^[a-z0-9+#.-]+$",
             "title": "Language"
           },
           "difficulty": {
             "type": "string",
-            "enum": [
-              "easy",
-              "medium",
-              "hard"
-            ],
+            "enum": ["easy", "medium", "hard"],
             "title": "Difficulty"
-          },
-          "expected_outcome": {
-            "type": "string",
-            "maxLength": 20000,
-            "minLength": 1,
-            "title": "Expected Outcome"
           },
           "criteria": {
             "items": {
               "$ref": "#/components/schemas/Criterion"
             },
             "type": "array",
-            "maxItems": 50,
-            "minItems": 1,
             "title": "Criteria"
           },
           "categories": {
@@ -3704,8 +4435,6 @@
               "$ref": "#/components/schemas/RubricCategory"
             },
             "type": "array",
-            "maxItems": 10,
-            "minItems": 1,
             "title": "Categories"
           },
           "python_assessment": {
@@ -3717,6 +4446,56 @@
                 "type": "null"
               }
             ]
+          },
+          "evaluation_mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["text", "static", "functional", "hybrid"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evaluation Mode"
+          },
+          "functional_assessment": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Functional Assessment"
+          },
+          "expected_outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Outcome"
+          },
+          "can_edit": {
+            "type": "boolean",
+            "title": "Can Edit",
+            "default": false
+          },
+          "can_manage_access": {
+            "type": "boolean",
+            "title": "Can Manage Access",
+            "default": false
+          },
+          "confidential_fields_redacted": {
+            "type": "boolean",
+            "title": "Confidential Fields Redacted",
+            "default": false
           },
           "id": {
             "type": "integer",
@@ -3767,8 +4546,12 @@
           "description",
           "language",
           "difficulty",
-          "expected_outcome",
           "criteria",
+          "categories",
+          "python_assessment",
+          "evaluation_mode",
+          "functional_assessment",
+          "expected_outcome",
           "id",
           "revision",
           "owner_id",
@@ -3801,11 +4584,7 @@
           },
           "difficulty": {
             "type": "string",
-            "enum": [
-              "easy",
-              "medium",
-              "hard"
-            ],
+            "enum": ["easy", "medium", "hard"],
             "title": "Difficulty"
           },
           "expected_outcome": {
@@ -3820,7 +4599,6 @@
             },
             "type": "array",
             "maxItems": 50,
-            "minItems": 1,
             "title": "Criteria"
           },
           "categories": {
@@ -3829,13 +4607,34 @@
             },
             "type": "array",
             "maxItems": 10,
-            "minItems": 1,
             "title": "Categories"
           },
           "python_assessment": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/PythonAssessmentConfig"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evaluation_mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["text", "static", "functional", "hybrid"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evaluation Mode"
+          },
+          "functional_assessment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FunctionalConfig"
               },
               {
                 "type": "null"
@@ -3856,10 +4655,67 @@
           "language",
           "difficulty",
           "expected_outcome",
-          "criteria",
           "expected_revision"
         ],
         "title": "TaskUpdate"
+      },
+      "TestCase": {
+        "properties": {
+          "args": {
+            "items": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Args"
+          },
+          "kwargs": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "type": "object",
+            "maxProperties": 20,
+            "title": "Kwargs"
+          },
+          "stdin": {
+            "type": "string",
+            "maxLength": 8192,
+            "title": "Stdin",
+            "default": ""
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Description",
+            "default": ""
+          },
+          "expected": {
+            "$ref": "#/components/schemas/JsonValue"
+          },
+          "weight": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Weight",
+            "default": 1
+          },
+          "visibility": {
+            "type": "string",
+            "enum": ["public", "hidden"],
+            "title": "Visibility",
+            "default": "public"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["name", "expected"],
+        "title": "TestCase"
       },
       "TokenRead": {
         "properties": {
@@ -3879,10 +4735,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "access_token",
-          "expires_in"
-        ],
+        "required": ["access_token", "expires_in"],
         "title": "TokenRead"
       },
       "UserRead": {
@@ -3906,23 +4759,14 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "id",
-          "email",
-          "role",
-          "is_active"
-        ],
+        "required": ["id", "email", "role", "is_active"],
         "title": "UserRead"
       },
       "UserUpdate": {
         "properties": {
           "role": {
             "type": "string",
-            "enum": [
-              "admin",
-              "evaluator",
-              "viewer"
-            ],
+            "enum": ["admin", "evaluator", "viewer"],
             "title": "Role"
           },
           "is_active": {
@@ -3933,9 +4777,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "role"
-        ],
+        "required": ["role"],
         "title": "UserUpdate"
       }
     },
