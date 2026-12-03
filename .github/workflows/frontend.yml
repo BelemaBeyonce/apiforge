@@ -48,8 +48,9 @@ jobs:
       - run: npm run build
       - run: npm audit --audit-level=low
       - name: Prepare controlled synthetic execution image
+        working-directory: .
         run: |
-          python -c 'from app.services.code_runner import resource_limits_available; assert resource_limits_available("unix:///var/run/docker.sock"), "Enforced Docker memory/PID/CPU limits are required"'
+          python -m examples.check_execution_host
           docker pull python:3.12-slim
           echo "RUNNER_IMAGE=$(docker image inspect python:3.12-slim --format '{{.Id}}')" >> "$GITHUB_ENV"
       - run: npx playwright install --with-deps chromium

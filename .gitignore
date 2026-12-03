@@ -39,3 +39,6 @@ test-results/
 
 # Controlled execution CI diagnostics
 acceptance-results/
+
+# Local database backups and private recovery copies
+backups/

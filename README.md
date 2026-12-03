@@ -26,6 +26,9 @@ untrusted-code sandbox or a claim of production readiness.
 
 ## Windows Git Bash quick start
 
+Existing checkout: [update, back up, migrate and demonstrate v0.3](docs/UPGRADE_V0.3_WINDOWS.md).
+Hosted results: [actual GitHub verification](docs/V0.3_GITHUB_VERIFICATION.md).
+
 Use the v0.3 feature checkout (`feat/v0.3-evaluation-engine`). Python 3.12 is the reference
 runtime; Python 3.14 is supported by regression verification. Your existing Python 3.14
 installation can create a separate environment without replacing an old `.venv`:
