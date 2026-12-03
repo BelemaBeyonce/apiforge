@@ -4,7 +4,6 @@ import {
   Braces,
   CheckCircle2,
   GitBranch,
-  CodeXml,
   History,
   ShieldCheck,
   Sparkles,
@@ -23,12 +22,6 @@ export function Landing() {
         <div className="row">
           <a href="#capabilities" className="hide-mobile muted">
             Capabilities
-          </a>
-          <a
-            href="https://github.com/BelemaBeyonce/apiforge"
-            className="hide-mobile muted"
-          >
-            GitHub ↗
           </a>
           <Button variant="ghost" asChild>
             <Link to="/login">Sign in</Link>
@@ -61,12 +54,6 @@ export function Landing() {
                 Build your workspace
                 <ArrowRight size={17} />
               </Link>
-            </Button>
-            <Button variant="outline" asChild>
-              <a href="https://github.com/BelemaBeyonce/apiforge">
-                <CodeXml size={17} />
-                Explore the source
-              </a>
             </Button>
           </div>
           <small className="muted">Build. Assess. Evaluate. Improve.</small>
@@ -176,9 +163,6 @@ export function Landing() {
         <span className="muted">
           Built for thoughtful technical evaluation.
         </span>
-        <a href="https://github.com/BelemaBeyonce/apiforge">
-          Source on GitHub ↗
-        </a>
       </footer>
     </div>
   );
