@@ -154,6 +154,7 @@ a qualified enabled local worker; it evaluates three synthetic even-filtering su
 - [API contracts](docs/API.md) · [live schema snapshot](docs/openapi.json)
 - [Database/migrations](docs/DATABASE.md) · [authentication](docs/AUTHENTICATION.md)
 - [Evaluation engines and local worker](docs/FUNCTIONAL_EVALUATION.md)
+- [Controlled acceptance review](docs/V0.3_ACCEPTANCE_REVIEW.md) · [Windows Docker Desktop tests](docs/WINDOWS_FUNCTIONAL_TESTING.md)
 - [Execution threat model](docs/EXECUTION_THREAT_MODEL.md) · [security](SECURITY.md)
 - [Frontend setup, architecture and demo](frontend/README.md)
 - [Verification and infrastructure blockers](docs/V0.3_VERIFICATION.md)

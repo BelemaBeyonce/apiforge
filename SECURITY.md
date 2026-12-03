@@ -65,3 +65,10 @@ quotas, session retention/cleanup, dependency/image patching, monitoring and bac
 `.env`, keys, local DBs, environments and generated test/build artifacts are ignored. CI's
 passwordless PostgreSQL service is disposable-runner-only and must never become production
 configuration. Dependency audits report known advisories at execution time, not proof of safety.
+
+
+Controlled execution acceptance uses a dedicated Linux CI job that rejects missing,
+skipped, expected-failure or incomplete cases; it is not satisfied by ordinary pytest or
+Playwright skips. See [acceptance review](docs/V0.3_ACCEPTANCE_REVIEW.md) and
+[Windows Docker Desktop prerequisites](docs/WINDOWS_FUNCTIONAL_TESTING.md). Passing finite
+acceptance tests does not establish production-grade sandbox security.

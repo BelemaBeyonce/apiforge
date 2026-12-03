@@ -117,6 +117,21 @@ not trusted execution attestation. See [threat model](EXECUTION_THREAT_MODEL.md)
 
 ## Reproducible acceptance
 
+Windows users must run the worker/tests inside integrated WSL 2, not native Git Bash:
+[exact Docker Desktop requirements and commands](WINDOWS_FUNCTIONAL_TESTING.md).
+Use `python -m examples.check_execution_host` before enabling execution.
+
+The required CI/local acceptance command is:
+
+```bash
+RUN_CONTROLLED_TESTS=1 python -m pytest -p integration.acceptance_gate \
+  --require-controlled-acceptance integration/test_controlled_execution.py -ra
+```
+
+It requires all 17 registered cases and rejects skips, xfails and missing/incomplete cases.
+The ordinary opt-in command below remains useful for diagnostics, but does not substitute
+for the required acceptance command. See [acceptance review](V0.3_ACCEPTANCE_REVIEW.md).
+
 ```bash
 docker pull python:3.12-slim
 RUN_CONTROLLED_TESTS=1 pytest tests integration --cov=app --cov-report=term-missing --cov-fail-under=90
