@@ -73,17 +73,21 @@ def test_readonly_prerequisite_check(monkeypatch, supported, capsys):
         "MemoryLimit": supported,
         "PidsLimit": supported,
         "CpuCfsQuota": supported,
+        "CpuCfsPeriod": supported,
+        "SecurityOptions": ["name=seccomp,profile=builtin"],
         "SwapLimit": supported,
         "PrivateUnreportedValue": "do-not-print",
     }
-    monkeypatch.setattr(
-        check_execution_host.subprocess,
-        "run",
-        lambda *a, **k: SimpleNamespace(stdout=json.dumps(info)),
-    )
-    monkeypatch.setattr(check_execution_host, "resource_limits_available", lambda host: supported)
+    calls = []
+
+    def inspect(*args, **kwargs):
+        calls.append(args)
+        return SimpleNamespace(stdout=json.dumps(info))
+
+    monkeypatch.setattr(check_execution_host.subprocess, "run", inspect)
     assert check_execution_host.check() == (0 if supported else 1)
     assert "do-not-print" not in capsys.readouterr().out
+    assert len(calls) == 1  # The checker validates one snapshot, not two racy CLI queries.
 
 
 def test_unreachable_daemon_is_refused(monkeypatch):
@@ -101,3 +105,24 @@ def test_timed_out_metadata_query_is_refused_and_identified(monkeypatch, capsys)
     monkeypatch.setattr(check_execution_host.subprocess, "run", unavailable)
     assert check_execution_host.check() == 1
     assert "timed out after 5 seconds" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("raw", ["not-json", "[]", "null"])
+def test_invalid_metadata_is_refused_and_identified(monkeypatch, capsys, raw):
+    monkeypatch.setattr(
+        check_execution_host.subprocess, "run", lambda *a, **k: SimpleNamespace(stdout=raw)
+    )
+    assert check_execution_host.check() == 1
+    assert "not a valid info object" in capsys.readouterr().out
+
+
+def test_nonzero_metadata_command_is_identified_without_printing_secrets(monkeypatch, capsys):
+    def unavailable(*args, **kwargs):
+        raise check_execution_host.subprocess.CalledProcessError(
+            125, ["docker", "info"], stderr=b"PRIVATE-DO-NOT-LOG"
+        )
+
+    monkeypatch.setattr(check_execution_host.subprocess, "run", unavailable)
+    assert check_execution_host.check() == 1
+    output = capsys.readouterr().out
+    assert "exited 125" in output and "PRIVATE-DO-NOT-LOG" not in output

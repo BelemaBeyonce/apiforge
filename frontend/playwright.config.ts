@@ -14,7 +14,18 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    {
+      name: "chromium",
+      testIgnore: "**/controlled.spec.ts",
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "controlled-chromium",
+      testMatch: "**/controlled.spec.ts",
+      use: { ...devices["Desktop Chrome"] },
+    },
+  ],
   webServer: [
     ...(process.env.RUN_CONTROLLED_TESTS === "1"
       ? [

@@ -119,7 +119,7 @@ npm test
 npm run test:acceptance-gate
 npm run build
 npx playwright install --with-deps chromium
-E2E_PRODUCTION=1 npx playwright test e2e/controlled.spec.ts --forbid-only \
+E2E_PRODUCTION=1 npx playwright test --project=controlled-chromium e2e/controlled.spec.ts --forbid-only \
   --reporter=list,./scripts/required-execution-reporter.mjs
 ```
 

@@ -4,7 +4,34 @@ permissions:
   contents: read
 jobs:
   test:
+    name: Backend unit and API tests (${{ matrix.python }})
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.14"]
+    env:
+      RUN_CONTROLLED_TESTS: "0"
+      FUNCTIONAL_ENABLED: "false"
+      AI_ALLOW_EXTERNAL: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements-dev.lock
+      - run: pip install -r requirements-dev.lock && pip install --no-deps -e .
+      - run: ruff check . && ruff format --check .
+      # All non-execution regressions run without a Docker daemon or PostgreSQL service.
+      # Real execution remains required in controlled-execution.yml, not skipped here.
+      - run: pytest tests --cov=app --cov-report=term-missing --cov-fail-under=90
+
+  postgres:
+    name: PostgreSQL verification (${{ matrix.python }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -28,15 +55,7 @@ jobs:
           cache: pip
           cache-dependency-path: requirements-dev.lock
       - run: pip install -r requirements-dev.lock && pip install --no-deps -e .
-      - run: ruff check . && ruff format --check .
-      - name: Prepare controlled synthetic execution image
-        run: |
-          python -m examples.check_execution_host
-          docker pull python:3.12-slim
-      - run: RUN_CONTROLLED_TESTS=1 pytest tests integration --cov=app --cov-report=term-missing --cov-fail-under=90
-      - run: pip-audit -r requirements.lock
-        if: matrix.python == '3.12'
-      - name: PostgreSQL migration and API integration
+      - name: PostgreSQL preservation, migrations and API integration
         env:
           DATABASE_URL: postgresql+psycopg://apiforge@localhost:5432/apiforge
         run: |
@@ -52,4 +71,25 @@ jobs:
           python -m examples.demo --in-process
           alembic downgrade base
           alembic upgrade head
+
+  security:
+    name: Backend dependency audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.lock
+      - run: pip install -r requirements-dev.lock
+      - run: pip-audit -r requirements.lock
+
+  docker:
+    name: API Docker image build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
       - run: docker build -t apiforge:ci .

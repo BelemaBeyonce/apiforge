@@ -79,7 +79,7 @@ npm run lint
 npm test
 npm run build
 npx playwright install chromium
-E2E_PRODUCTION=1 npm run test:e2e
+E2E_PRODUCTION=1 npm run test:e2e:standard
 npm audit
 ```
 
@@ -87,10 +87,12 @@ Activate the root venv before E2E or set APIFORGE_PYTHON to an absolute executab
 own 5173/8010 and optionally 8012; they refuse existing servers, generate synthetic secrets
 and migrate temporary databases. No developer DB or paid model is touched. Playwright may
 need supported Linux system libraries (`npx playwright install --with-deps chromium`).
-Controlled acceptance is opt-in and requires enforceable Docker resource limits. Default
-runs omit that one execution scenario; report the omission. CI explicitly verifies host
-capabilities and opts into the qualified scenario rather than silently passing an unsafe run:
-
+The standard `chromium` project runs all eight non-execution browser cases without Docker.
+The `controlled-chromium` project owns the single controlled case. Both are listed by
+`npm run test:e2e -- --list`; no case is removed. Local controlled runs need explicit opt-in
+and a qualified host. CI always requires the separate strict 17-case and controlled-browser
+acceptance job to declare execution verified; a standard green run is insufficient.
+See [CI investigation](../docs/CI_FAILURE_INVESTIGATION.md).
 ```bash
 export RUNNER_IMAGE="$(docker image inspect python:3.12-slim --format '{{.Id}}')"
 RUN_CONTROLLED_TESTS=1 E2E_PRODUCTION=1 npm run test:e2e

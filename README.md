@@ -125,17 +125,17 @@ npm run lint
 npm test
 npm run build
 npx playwright install chromium
-E2E_PRODUCTION=1 npm run test:e2e
+E2E_PRODUCTION=1 npm run test:e2e:standard
 ```
 
 Stop development servers first: E2E owns 5173/8010 and optionally 8012, refuses existing
 listeners and migrates temporary SQLite databases. It generates synthetic credentials;
-no developer database or paid provider is used. Default E2E excludes controlled execution;
+no developer database or paid provider is used. The standard browser project runs without Docker;
 see [functional testing](docs/FUNCTIONAL_EVALUATION.md) for explicit secure opt-in.
 
 CI retains >=90% coverage, Python 3.12/3.14 regression, PostgreSQL preservation/drift/API
 checks, Docker build, frontend type/lint/unit/build/browser checks and dependency audits.
-A hosted run is only claimed when actually observed. See [v0.3 verification](docs/V0.3_VERIFICATION.md).
+These checks are independent jobs so controlled-host failure cannot suppress ordinary verification. Functional execution still requires the strict dedicated acceptance job. See [CI failure investigation and local repair](docs/CI_FAILURE_INVESTIGATION.md). A hosted run is only claimed when actually observed. See [v0.3 verification](docs/V0.3_VERIFICATION.md).
 
 ## Optional demonstration data
 

@@ -15,7 +15,8 @@
     "test:e2e": "playwright test",
     "preview": "vite preview --host 0.0.0.0",
     "generate:types": "openapi-typescript src/types/openapi.json -o src/types/api.d.ts",
-    "test:acceptance-gate": "node --test scripts/required-execution-reporter.test.mjs"
+    "test:acceptance-gate": "node --test scripts/required-execution-reporter.test.mjs",
+    "test:e2e:standard": "playwright test --project=chromium"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.0",

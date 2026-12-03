@@ -117,21 +117,9 @@ except BaseException as error:
 """
 
 
-def resource_limits_available(docker_host: str) -> bool:
-    """Flags are not enforcement: rootless daemons without cgroup delegation must fail closed."""
-    import json
-
+def resource_limits_supported(data) -> bool:
+    """Validate one Docker info snapshot; missing/malformed fields always fail closed."""
     try:
-        info = subprocess.run(
-            ["docker", "--host", docker_host, "info", "--format", "{{json .}}"],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            timeout=2,
-            check=False,
-        )
-        if info.returncode:
-            return False
-        data = json.loads(info.stdout)
         if not isinstance(data, dict):
             return False
         security = data.get("SecurityOptions")
@@ -149,6 +137,25 @@ def resource_limits_available(docker_host: str) -> bool:
                 for option in security
             )
         )
+    except (TypeError, ValueError):
+        return False
+
+
+def resource_limits_available(docker_host: str) -> bool:
+    """Flags are not enforcement: rootless daemons without cgroup delegation must fail closed."""
+    import json
+
+    try:
+        info = subprocess.run(
+            ["docker", "--host", docker_host, "info", "--format", "{{json .}}"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=2,
+            check=False,
+        )
+        if info.returncode:
+            return False
+        return resource_limits_supported(json.loads(info.stdout))
     except (OSError, ValueError, TypeError, subprocess.SubprocessError):
         return False
 

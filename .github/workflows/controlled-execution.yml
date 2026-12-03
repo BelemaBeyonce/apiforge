@@ -57,7 +57,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
         working-directory: frontend
       - name: Require controlled production frontend / real API workflow
-        run: npx playwright test e2e/controlled.spec.ts --forbid-only --reporter=list,./scripts/required-execution-reporter.mjs
+        run: npx playwright test --project=controlled-chromium e2e/controlled.spec.ts --forbid-only --reporter=list,./scripts/required-execution-reporter.mjs
         working-directory: frontend
         env:
           E2E_PRODUCTION: "1"
