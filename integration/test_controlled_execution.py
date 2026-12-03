@@ -16,9 +16,14 @@ pytestmark = pytest.mark.skipif(
 
 
 @pytest.fixture(scope="module")
-def image():
+def image(request):
     if not resource_limits_available("unix:///var/run/docker.sock"):
-        pytest.skip("Docker does not enforce memory/PID/CPU cgroup limits; execution is forbidden")
+        message = "Docker does not enforce memory/PID/CPU cgroup limits; execution is forbidden"
+        if request.config.getoption("--require-controlled-acceptance", default=False):
+            pytest.fail(message)
+        pytest.skip(message)
+    if os.environ.get("RUNNER_IMAGE"):
+        return os.environ["RUNNER_IMAGE"]
     return subprocess.check_output(
         [
             "docker",
@@ -34,7 +39,7 @@ def image():
     ).strip()
 
 
-def execute(code, image, args=None, assignment_type="function", stdin=""):
+def execute(code, image, args=None, assignment_type="function", stdin="", timeout=0.75):
     return run_isolated(
         {
             "code": code,
@@ -44,7 +49,7 @@ def execute(code, image, args=None, assignment_type="function", stdin=""):
             "kwargs": {},
             "stdin": stdin,
         },
-        timeout=0.75,
+        timeout=timeout,
         image=image,
         docker_host="unix:///var/run/docker.sock",
     )
@@ -60,6 +65,7 @@ def execute(code, image, args=None, assignment_type="function", stdin=""):
         ),
         ("def filter_even(numbers):\n    return numbers", 2),
     ],
+    ids=["comprehension-correct", "loop-correct", "identity-incorrect"],
 )
 def test_actual_even_filtering(monkeypatch, image, code, expected_passes):
     pairs = [
@@ -86,6 +92,9 @@ def test_actual_even_filtering(monkeypatch, image, code, expected_passes):
     assert breakdown["tests_passed"] == expected_passes
     assert sum(r["status"] == "passed" for r in results) == expected_passes
     assert score == expected_passes / 5 * 100
+    assert breakdown["scores"]["syntax"] == 100
+    if expected_passes < 5:
+        assert score < 100 and breakdown["scores"]["functional"] < 100
 
 
 @pytest.mark.parametrize(
@@ -100,6 +109,7 @@ def test_actual_even_filtering(monkeypatch, image, code, expected_passes):
         ("def filter_even(x):\n    while True: pass", "timed_out", "time_limit"),
         ("def filter_even(x): return {1,2}", "runtime_error", "unsupported_output"),
     ],
+    ids=["missing-function", "runtime-error", "infinite-loop", "unsupported-output"],
 )
 def test_adverse_programs(image, code, status, reason):
     result = execute(code, image, [[1]])
@@ -117,6 +127,13 @@ def test_output_limit_and_no_network(image):
         assignment_type="script",
     )
     assert network["status"] == "runtime_error"
+    interfaces = execute(
+        "def filter_even(x):\n    import os\n    return os.listdir('/sys/class/net')",
+        image,
+        [[]],
+    )
+    assert interfaces["status"] == "returned", interfaces
+    assert interfaces["value"] == ["lo"]
     assert "1.1.1.1" not in str(network)
 
 
@@ -124,24 +141,6 @@ def test_script_stdin(image):
     result = execute("print(input().upper())", image, assignment_type="script", stdin="hello\n")
     assert result["status"] == "returned"
     assert result["value"] == "HELLO\n"
-
-
-def test_no_orphaned_containers():
-    names = subprocess.check_output(
-        [
-            "docker",
-            "--host",
-            "unix:///var/run/docker.sock",
-            "ps",
-            "-a",
-            "--filter",
-            "name=apiforge-controlled-",
-            "--format",
-            "{{.Names}}",
-        ],
-        text=True,
-    )
-    assert not names.strip(), names
 
 
 def test_large_submission_input_is_written_without_blocking_deadlines(image):
@@ -159,11 +158,143 @@ def test_host_files_and_worker_credentials_are_not_mounted(image, tmp_path):
 
 
 def test_memory_exhaustion_and_process_creation_are_bounded(image):
-    memory = execute("x = bytearray(512 * 1024 * 1024)", image, assignment_type="script")
-    assert memory["status"] in {"runtime_error", "timed_out"}
+    # A timeout alone does not prove the memory limit: this must fail before returning.
+    memory = execute("x = bytearray(512 * 1024 * 1024)", image, assignment_type="script", timeout=3)
+    assert memory["status"] == "runtime_error", memory
+    # Bounded sequential children, not an exponential fork bomb. Observe EAGAIN before 40.
     processes = execute(
-        "import os,time\nfor _ in range(100):\n    try: os.fork()\n    except OSError: break\ntime.sleep(10)",
+        """def filter_even(x):
+    import subprocess
+    children = []
+    limited = False
+    try:
+        for _ in range(40):
+            try:
+                children.append(subprocess.Popen(['sleep', '5']))
+            except BlockingIOError:
+                limited = True
+                break
+        return {'spawned': len(children), 'limited': limited}
+    finally:
+        for child in children:
+            child.terminate()
+        for child in children:
+            child.wait()
+""",
         image,
-        assignment_type="script",
+        [[]],
+        timeout=3,
     )
-    assert processes["status"] == "timed_out", processes
+    assert processes["status"] == "returned", processes
+    assert processes["value"]["limited"] is True
+    assert 1 <= processes["value"]["spawned"] <= 31
+
+
+def test_cgroup_limits_are_visible_inside_the_actual_container(image):
+    result = execute(
+        """def filter_even(x):
+    from pathlib import Path
+    return {name: Path('/sys/fs/cgroup', name).read_text().strip()
+            for name in ['memory.max', 'memory.swap.max', 'pids.max', 'cpu.max']}
+""",
+        image,
+        [[]],
+    )
+    assert result["status"] == "returned", result
+    assert result["value"]["memory.max"] == str(128 * 1024 * 1024)
+    assert result["value"]["memory.swap.max"] == "0"
+    assert result["value"]["pids.max"] == "32"
+    quota, period = result["value"]["cpu.max"].split()
+    assert quota != "max" and int(quota) / int(period) == 0.5
+
+
+def test_readonly_root_nonroot_and_no_privilege_escalation(image):
+    result = execute(
+        """def filter_even(x):
+    import os
+    from pathlib import Path
+    try:
+        Path('/apiforge-must-not-write').write_text('forbidden')
+        readonly = False
+    except OSError:
+        readonly = True
+    Path('/tmp/allowed').write_text('temporary')
+    status = dict(line.split(':', 1) for line in Path('/proc/self/status').read_text().splitlines())
+    return {'uid': os.geteuid(), 'readonly': readonly,
+            'nnp': status['NoNewPrivs'].strip(), 'caps': status['CapEff'].strip(),
+            'seccomp': status['Seccomp'].strip(), 'worker_token': os.environ.get('RUNNER_TOKEN'),
+            'socket': Path('/var/run/docker.sock').exists()}
+""",
+        image,
+        [[]],
+    )
+    assert result["status"] == "returned", result
+    assert result["value"] == {
+        "uid": 65534,
+        "readonly": True,
+        "nnp": "1",
+        "caps": "0000000000000000",
+        "seccomp": "2",
+        "worker_token": None,
+        "socket": False,
+    }
+
+
+def test_syntax_errors_are_zero_and_never_sent_to_worker(monkeypatch, image):
+    def forbidden(*args):
+        pytest.fail("Invalid syntax must not reach the worker")
+
+    monkeypatch.setattr(service, "worker_results", forbidden)
+    score, feedback, cases, breakdown, status = service.evaluate_controlled(
+        "def filter_even(:",
+        {
+            "function_name": "filter_even",
+            "test_cases": [{"name": "syntax", "args": [[2]], "expected": [2]}],
+        },
+        None,
+        False,
+    )
+    assert status == "completed" and score == 0
+    assert feedback[0]["reason"] == "syntax_error"
+    assert cases[0]["status"] == "not_evaluated"
+    assert breakdown["scores"]["functional"] == 0
+
+
+def test_cpu_work_is_throttled(image):
+    result = execute(
+        """def filter_even(x):
+    import time
+    from pathlib import Path
+    def throttled():
+        stats = dict(line.split() for line in Path('/sys/fs/cgroup/cpu.stat').read_text().splitlines())
+        return int(stats['nr_throttled'])
+    before = throttled()
+    deadline = time.monotonic() + 1.1
+    while time.monotonic() < deadline:
+        pass
+    return throttled() > before
+""",
+        image,
+        [[]],
+        timeout=3,
+    )
+    assert result["status"] == "returned", result
+    assert result["value"] is True
+
+
+def test_no_orphaned_containers(image):
+    names = subprocess.check_output(
+        [
+            "docker",
+            "--host",
+            "unix:///var/run/docker.sock",
+            "ps",
+            "-a",
+            "--filter",
+            "name=apiforge-controlled-",
+            "--format",
+            "{{.Names}}",
+        ],
+        text=True,
+    )
+    assert not names.strip(), names

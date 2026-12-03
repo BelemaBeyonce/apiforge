@@ -44,6 +44,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+      - run: npm run test:acceptance-gate
       - run: npm run build
       - run: npm audit --audit-level=low
       - name: Prepare controlled synthetic execution image

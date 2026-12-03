@@ -65,11 +65,16 @@ test("controlled functional assessment distinguishes correct and incorrect code 
       .getByLabel("Expected return value (JSON)", { exact: true })
       .nth(i)
       .fill(JSON.stringify(pairs[i][1]));
-    if (i > 1)
+    if (i > 1) {
+      await page
+        .getByLabel("Test description", { exact: true })
+        .nth(i)
+        .fill(`HIDDEN-CASE-DETAIL-${i}`);
       await page
         .getByRole("combobox", { name: "Visibility", exact: true })
         .nth(i)
         .selectOption("hidden");
+    }
   }
   await page.getByRole("button", { name: "Save assessment" }).click();
   await expect(
@@ -154,19 +159,34 @@ test("controlled functional assessment distinguishes correct and incorrect code 
     { headers: viewerHeaders },
   );
   expect(read.status()).toBe(200);
-  const task = await read.json();
+  const readText = await read.text();
+  expect(readText).not.toContain("Private reference:");
+  expect(readText).not.toContain("HIDDEN-CASE-DETAIL");
+  const task = JSON.parse(readText);
   expect(task.expected_outcome).toBeNull();
   expect(task.functional_assessment.test_cases).toHaveLength(2);
   const history = await request.get(
     `http://127.0.0.1:8010/api/v1/tasks/${taskId}/evaluations`,
     { headers: viewerHeaders },
   );
-  for (const result of (await history.json()).items) {
+  expect(history.status()).toBe(200);
+  const historyText = await history.text();
+  expect(historyText).not.toContain("Private reference:");
+  expect(historyText).not.toContain("HIDDEN-CASE-DETAIL");
+  const results = JSON.parse(historyText).items;
+  expect(results).toHaveLength(2);
+  for (const result of results) {
+    expect(result.response).toBeNull();
+    expect(result.test_results).toHaveLength(5);
     for (const check of result.test_results) {
       if (check.visibility === "hidden") {
         expect(check).not.toHaveProperty("expected");
         expect(check).not.toHaveProperty("actual");
-        expect(check).not.toHaveProperty("description");
+        expect(Object.keys(check).sort()).toEqual([
+          "status",
+          "visibility",
+          "weight",
+        ]);
       }
     }
   }

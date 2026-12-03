@@ -17,3 +17,6 @@ frontend/test-results
 frontend/playwright-report
 
 .venv*
+
+# Controlled execution CI diagnostics
+acceptance-results/

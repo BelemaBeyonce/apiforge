@@ -1,0 +1,19 @@
+[
+  "test_actual_even_filtering[comprehension-correct]",
+  "test_actual_even_filtering[loop-correct]",
+  "test_actual_even_filtering[identity-incorrect]",
+  "test_adverse_programs[missing-function]",
+  "test_adverse_programs[runtime-error]",
+  "test_adverse_programs[infinite-loop]",
+  "test_adverse_programs[unsupported-output]",
+  "test_output_limit_and_no_network",
+  "test_script_stdin",
+  "test_large_submission_input_is_written_without_blocking_deadlines",
+  "test_host_files_and_worker_credentials_are_not_mounted",
+  "test_memory_exhaustion_and_process_creation_are_bounded",
+  "test_cgroup_limits_are_visible_inside_the_actual_container",
+  "test_readonly_root_nonroot_and_no_privilege_escalation",
+  "test_syntax_errors_are_zero_and_never_sent_to_worker",
+  "test_cpu_work_is_throttled",
+  "test_no_orphaned_containers"
+]

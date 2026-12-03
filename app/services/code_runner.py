@@ -132,10 +132,22 @@ def resource_limits_available(docker_host: str) -> bool:
         if info.returncode:
             return False
         data = json.loads(info.stdout)
+        if not isinstance(data, dict):
+            return False
+        security = data.get("SecurityOptions")
         return (
-            all(data.get(name) is True for name in ("MemoryLimit", "PidsLimit", "CPUCfsQuota"))
-            and data.get("CgroupDriver") not in {None, "none"}
-            and any("name=seccomp" in option for option in data.get("SecurityOptions", []))
+            data.get("OSType") == "linux"
+            and data.get("CgroupVersion") == "2"
+            and data.get("CgroupDriver") in {"systemd", "cgroupfs"}
+            and all(
+                data.get(name) is True
+                for name in ("MemoryLimit", "SwapLimit", "PidsLimit", "CpuCfsQuota", "CpuCfsPeriod")
+            )
+            and isinstance(security, list)
+            and any(
+                isinstance(option, str) and option.split(",", 1)[0] == "name=seccomp"
+                for option in security
+            )
         )
     except (OSError, ValueError, TypeError, subprocess.SubprocessError):
         return False

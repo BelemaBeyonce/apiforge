@@ -36,3 +36,6 @@ test-results/
 
 # Alternate project-local environments
 .venv*/
+
+# Controlled execution CI diagnostics
+acceptance-results/

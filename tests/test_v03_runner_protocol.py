@@ -160,6 +160,7 @@ def test_missing_resource_enforcement_prevents_all_execution(monkeypatch):
         pytest.fail("Must not start a process without enforced resource limits")
 
     monkeypatch.setattr(code_runner.subprocess, "Popen", forbidden)
+    monkeypatch.setattr(code_runner.subprocess, "run", forbidden)
     result = code_runner.run_isolated(
         {"code": "never executed"},
         timeout=1,
@@ -177,7 +178,7 @@ def test_missing_resource_enforcement_prevents_all_execution(monkeypatch):
             {
                 "MemoryLimit": False,
                 "PidsLimit": False,
-                "CPUCfsQuota": False,
+                "CpuCfsQuota": False,
                 "CgroupDriver": "none",
             },
             False,
@@ -186,7 +187,11 @@ def test_missing_resource_enforcement_prevents_all_execution(monkeypatch):
             {
                 "MemoryLimit": True,
                 "PidsLimit": True,
-                "CPUCfsQuota": True,
+                "CpuCfsQuota": True,
+                "CpuCfsPeriod": True,
+                "SwapLimit": True,
+                "OSType": "linux",
+                "CgroupVersion": "2",
                 "CgroupDriver": "systemd",
                 "SecurityOptions": ["name=seccomp,profile=builtin"],
             },
@@ -203,3 +208,51 @@ def test_daemon_resource_capabilities_are_required(monkeypatch, info, expected):
         lambda *a, **k: SimpleNamespace(returncode=0, stdout=json.dumps(info).encode()),
     )
     assert code_runner.resource_limits_available("unix:///var/run/docker.sock") is expected
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"MemoryLimit": False},
+        {"SwapLimit": False},
+        {"PidsLimit": False},
+        {"CpuCfsQuota": False},
+        {"CpuCfsPeriod": False},
+        {"CpuCfsQuota": None, "CPUCfsQuota": True},
+        {"OSType": "windows"},
+        {"CgroupVersion": "1"},
+        {"CgroupDriver": "none"},
+        {"SecurityOptions": []},
+        {"SecurityOptions": None},
+        {"SecurityOptions": [None]},
+    ],
+)
+def test_each_real_docker_prerequisite_is_required(monkeypatch, override):
+    import json
+
+    info = {
+        "MemoryLimit": True,
+        "SwapLimit": True,
+        "PidsLimit": True,
+        "CpuCfsQuota": True,
+        "CpuCfsPeriod": True,
+        "OSType": "linux",
+        "CgroupVersion": "2",
+        "CgroupDriver": "systemd",
+        "SecurityOptions": ["name=seccomp,profile=builtin"],
+        **override,
+    }
+    monkeypatch.setattr(
+        code_runner.subprocess,
+        "run",
+        lambda *a, **k: SimpleNamespace(returncode=0, stdout=json.dumps(info).encode()),
+    )
+    assert code_runner.resource_limits_available("unix:///var/run/docker.sock") is False
+
+
+@pytest.mark.parametrize("raw", [b"[]", b"null", b"not-json"])
+def test_malformed_daemon_info_is_refused(monkeypatch, raw):
+    monkeypatch.setattr(
+        code_runner.subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=0, stdout=raw)
+    )
+    assert code_runner.resource_limits_available("unix:///var/run/docker.sock") is False
