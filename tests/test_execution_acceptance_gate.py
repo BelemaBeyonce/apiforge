@@ -92,3 +92,12 @@ def test_unreachable_daemon_is_refused(monkeypatch):
 
     monkeypatch.setattr(check_execution_host.subprocess, "run", unavailable)
     assert check_execution_host.check() == 1
+
+
+def test_timed_out_metadata_query_is_refused_and_identified(monkeypatch, capsys):
+    def unavailable(*args, **kwargs):
+        raise check_execution_host.subprocess.TimeoutExpired("docker info", timeout=5)
+
+    monkeypatch.setattr(check_execution_host.subprocess, "run", unavailable)
+    assert check_execution_host.check() == 1
+    assert "timed out after 5 seconds" in capsys.readouterr().out

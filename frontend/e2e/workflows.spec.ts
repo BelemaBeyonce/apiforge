@@ -30,8 +30,23 @@ async function signout(page: Page) {
     })
     .last()
     .click();
+  const completed = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/v1/auth/logout") &&
+      response.request().method() === "POST",
+  );
   await page.getByRole("menuitem", { name: "Sign out" }).click();
+  const response = await completed;
+  expect(response.status()).toBe(204);
+  await response.finished();
   await expect(page).toHaveURL(/\/login$/);
+  await expect
+    .poll(async () =>
+      (await page.context().cookies()).some(
+        (cookie) => cookie.name === "af_refresh",
+      ),
+    )
+    .toBe(false);
 }
 async function token(request: APIRequestContext, name = "admin") {
   const res = await request.post("http://127.0.0.1:8010/api/v1/auth/login", {
@@ -440,7 +455,13 @@ test("restored sessions coordinate refresh across tabs and revoke on sign-out", 
   context,
   request,
 }) => {
+  const loginResponse = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/v1/auth/login") &&
+      response.status() === 200,
+  );
   await login(page, "admin");
+  const bearer = (await (await loginResponse).json()).access_token as string;
   const second = await context.newPage();
   await second.goto("/app");
   await expect(
@@ -450,13 +471,43 @@ test("restored sessions coordinate refresh across tabs and revoke on sign-out", 
   await expect(
     page.getByRole("heading", { name: "Welcome back, admin." }),
   ).toBeVisible();
+  expect(
+    (
+      await request.get("http://127.0.0.1:8010/api/v1/auth/me", {
+        headers: { Authorization: `Bearer ${bearer}` },
+      })
+    ).status(),
+  ).toBe(200);
+  const priorCookies = await context.cookies();
+  const refreshCookie = priorCookies.find(
+    (cookie) => cookie.name === "af_refresh",
+  )!.value;
+  const csrf = priorCookies.find((cookie) => cookie.name === "af_csrf")!.value;
+  // Make the old UI-navigation/server-completion race deterministic.
+  await page.route("**/api/v1/auth/logout", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await route.continue();
+  });
   await signout(page);
   await expect(second).toHaveURL(/\/login$/);
   const cookies = await context.cookies();
   expect(cookies.some((cookie) => cookie.name === "af_refresh")).toBe(false);
   const refresh = await request.post(
     "http://127.0.0.1:8010/api/v1/auth/refresh",
+    {
+      headers: {
+        Cookie: `af_refresh=${refreshCookie}; af_csrf=${csrf}`,
+        "X-CSRF-Token": csrf,
+      },
+    },
   );
   expect(refresh.status()).toBe(401);
+  expect(
+    (
+      await request.get("http://127.0.0.1:8010/api/v1/auth/me", {
+        headers: { Authorization: `Bearer ${bearer}` },
+      })
+    ).status(),
+  ).toBe(401);
   await second.close();
 });

@@ -42,6 +42,9 @@ def check():
         )
         # Do not print full Docker configuration, credentials or inherited environment.
         print(json.dumps({**{key: info.get(key) for key in FIELDS}, "accepted": ready}, indent=2))
+    except subprocess.TimeoutExpired:
+        print("Controlled execution unavailable: Docker metadata query timed out after 5 seconds.")
+        return 1
     except (OSError, ValueError, subprocess.SubprocessError):
         print("Controlled execution unavailable: cannot inspect the local Linux Docker daemon.")
         return 1
